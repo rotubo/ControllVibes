@@ -1,0 +1,124 @@
+# ControllVibes
+
+Des sons de clavier mécanique sur chaque bouton de ta manette (DualSense, Xbox, Switch Pro…), avec une interface pour choisir son pack et un site pour créer les tiens.
+
+## Lancer — exécutable
+
+Double-clique sur **`ControllVibes.exe`** (~48 Mo, tout est dedans : interface, 14 packs, sons, Python, pygame, Pillow). Aucune installation, aucun Python requis sur la machine.
+
+- Au premier lancement, il crée `config.json` à côté de lui (si le dossier est en lecture seule, il bascule dans `%APPDATA%\ControllVibes\config.json`).
+- Les sons sont emballés dans l'exe : on peut copier l'exe n'importe où, il fonctionne seul. Compte ~3–4 s au démarrage (décompression en mémoire).
+- Pour le reconstruire : double-clique sur `build_exe.bat` (installe PyInstaller si besoin, utilise `assets\icon.ico`).
+
+## Lancer — depuis les sources
+
+Double-clique sur **`lancer.bat`** : l'interface s'ouvre, installe `pygame-ce` et `pillow` si besoin. En console :
+
+```powershell
+python controllvibes.py                 # interface graphique
+python controllvibes.py --cli           # mode console (sans fenêtre)
+python controllvibes.py --list          # manettes, packs et raccordements
+python controllvibes.py --test          # joue un échantillon du pack courant
+python controllvibes.py --test --pack cherrymx-red-abs
+python controllvibes.py --pack classic --volume 0.5
+```
+
+## L'interface
+
+- Colonne **PACKS** à gauche : un clic (ou les flèches ↑ ↓) change de pack immédiatement. Le choix est enregistré dans `config.json` et rechargé au prochain lancement.
+- **Tester le pack** joue un exemple de chaque groupe (appui, puis relâchement quand le pack en a).
+- **RACCORDEMENTS** : légende générée depuis `bindings` pour le pack sélectionné.
+- **DERNIERS APPUIS** : les 6 derniers boutons pressés avec le son joué (les tests y apparaissent avec ♪).
+- **VOLUME** : curseur en bas, appliqué en direct et mémorisé.
+- En haut à droite : état de la manette (connectée / en attente, rebranchement à chaud géré).
+
+## Packs installés (14)
+
+| id | Nom | Particularité |
+|---|---|---|
+| `classic` | Classic Keyboard | 24 touches + espace + entrée + souris (down/up), WAV |
+| `apex-pro-tkl` | APEX Pro TKL | clics feutrés et lubés, appui seul (Wallhack K-001 par enxircy) |
+| `rainy75-violet` | Rainy75 • Violet Natural Return | HMX Violet linéaire, appui + relâchement (par boran) |
+| `cherrymx-black-abs` | CherryMX Black - ABS keycaps | appui + relâchement |
+| `cherrymx-black-pbt` | CherryMX Black - PBT keycaps | appui + relâchement |
+| `cherrymx-blue-abs` | CherryMX Blue - ABS keycaps | appui + relâchement |
+| `cherrymx-blue-pbt` | CherryMX Blue - PBT keycaps | appui + relâchement |
+| `cherrymx-brown-abs` | CherryMX Brown - ABS keycaps | appui + relâchement |
+| `cherrymx-brown-pbt` | CherryMX Brown - PBT keycaps | appui + relâchement |
+| `cherrymx-red-abs` | CherryMX Red - ABS keycaps | appui + relâchement |
+| `eg-crystal-purple` | EG Crystal Purple | appui + relâchement |
+| `eg-oreo` | EG Oreo | appui + relâchement |
+| `eg-oreo-classic` | EG Oreo Classic | clic complet, appui seul |
+| `topre-purple-hybrid-pbt` | Topre Purple Hybrid - PBT keycaps | appui + relâchement |
+
+Les packs `cherrymx-*`, `eg-*` et `topre-*` viennent de `MechvibesDX\soundpacks\keyboard` et sont copiés dans `sounds\packs\<id>\` (config.json + ogg + image). Le pack `classic` reste dans `sounds\classic\`.
+
+### Packs custom (`.mechpack`)
+
+Dans l'interface, sous la liste des packs : **＋ Importer un .mechpack**. L'archive (pack.json + WAV) est validée puis extraite dans `packs\<id>\` à côté de l'exe (ou `%APPDATA%\ControllVibes\packs\` si le dossier est en lecture seule). Les packs importés apparaissent dans la liste avec leur propre mapping de boutons et sont chargés au démarrage.
+
+## Raccordements par défaut
+
+| Bouton | Son |
+|---|---|
+| ✕ Croix, ○ Cercle, □ Carré, △ Triangle, L1, R1, croix directionnelle, Create | touche aléatoire (pool `keys`) |
+| L2, R2 (gâchettes), Touchpad | espace |
+| Options, PS | entrée |
+| L3, R3, Mute | clic souris (pack classic) / retour = Backspace (packs v2) |
+
+Sur les packs v2, chaque bouton joue le **down** à l'appui puis le **up** au relâchement (comme Mechvibes). `eg-oreo-classic` n'a qu'un segment par touche : appui seul, pas de son de relâchement.
+
+## Fonctionnement
+
+- Lecture de la manette via **pygame-ce / SDL2 (HIDAPI)** : pas de pilote à installer, pas de fenêtre de jeu, ça marche quand un jeu a le focus.
+- Packs v2 : le gros ogg est décodé une fois à la sélection (~200 ms), puis découpé aux timings `[début_ms, fin_ms]` de `config.json` en objets `Sound` préchargés. 208 sons par pack, mémoire légère, latence ~12 ms (buffer 512 à 44,1 kHz, 32 canaux).
+- Les gâchettes analogiques se déclenchent au seuil `0.6` et se réarment sous `0.35` (hystérésis), avec anti-rebond de 30 ms sur les boutons.
+- Les timings > 2 segments (format v2) sont ignorés conformément à la spec Mechvibes.
+
+## Personnalisation — `config.json`
+
+| Clé | Rôle |
+|---|---|
+| `pack` | id du pack sélectionné (modifié par l'interface) |
+| `volume` | volume global `0.0`–`1.0` (défaut `1.0`, modifié par le curseur) |
+| `boost` | saturation douce appliquée après normalisation, `1.0`–`6.0` (défaut `2.0`) |
+| `normalize` | cale chaque son au maximum (`0.97`) avant le boost (défaut `true`) |
+| `always_on_top` | fenêtre épinglée au-dessus des autres, via la case « Rester au-dessus » (défaut `false`, laisse Alt+Tab et les autres fenêtres normales) |
+| `sounds_dir` | dossier du pack classic |
+| `trigger_press_threshold` / `trigger_release_threshold` | seuils des gâchettes |
+| `groups` | (pack classic) groupe → fichiers `.wav` |
+| `bindings` | bouton → groupe (`keys`, `space`, `enter`, `mouse`, `backspace`) |
+
+Clés de boutons : `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `create`, `options`, `ps`, `touchpad`, `mute`.
+
+Ajouter un pack : dépose un dossier au format v2 (config.json + audio) dans `sounds\packs\<id>\`, il apparaît tout seul dans la liste au prochain lancement.
+
+## Dépannage
+
+- **Manette non détectée** : branche-la en USB, vérifie avec `--list`. Ferme Steam Input / DS4Windows / DualSenseX s'ils l'accaparent, puis relance.
+- **Pas de son** : clique « Tester le pack », vérifie la sortie audio par défaut de Windows, monte le curseur VOLUME.
+- **Rien dans un jeu** : certains jeux prennent la manette en accès exclusif ; ferme Steam Input ou passe par DS4Windows (émulation manette Xbox), l'app suit le mapping standard.
+- **Faux déclenchements L2/R2** : augmente `trigger_press_threshold` (ex. `0.75`).
+- **Interface** : `python controllvibes.py` affiche les erreurs en console si `lancer.bat` (pythonw) ne montre rien.
+
+## Site web (`site/`)
+
+Le dossier `site/` contient un site statique complet (aucun serveur, aucune dépendance externe) : ouvre `site\index.html` dans Chrome/Edge, ou héberge le dossier tel quel.
+
+- **Catalogue** : les 13 packs, filtre par famille, bouton « Écouter » (extrait joué dans le navigateur), téléchargement de chaque pack en `.mechpack` (`site\downloads\packs\`).
+- **Studio** : partir d'un pack existant ou de zéro, ajouter ses propres sons (WAV/MP3/OGG/FLAC décodés et convertis en WAV 44,1 kHz mono dans le navigateur, 2 s max), choisir les appuis/relâchements par groupe (touches, espace, entrée, souris), afficher les étiquettes PlayStation / Xbox / Switch / Générique, remapper chaque bouton, puis générer et télécharger `<nom>.mechpack`. Tout se passe en local, le zip est construit en JavaScript.
+- **Téléchargement** : l'exe est copié dans `site\downloads\ControllVibes.exe`.
+
+Régénérer le site après modification des packs ou de l'exe :
+
+```powershell
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name "ControllVibes" --icon "assets\icon.ico" --add-data "sounds;sounds" --add-data "assets;assets" --hidden-import gui --hidden-import pygame._sdl2.controller --collect-submodules pygame --distpath dist --workpath build "controllvibes.py"
+copy "dist\ControllVibes.exe" "ControllVibes.exe"
+python site_tools\build_site.py
+```
+
+`build_site.py` génère `site\assets\data.js`, les 14 `.mechpack` du catalogue et copie l'exe + l'icône dans `site\`.
+
+## Crédits
+
+Sons : [Mechvibes](https://github.com/hainguyents13/mechvibes) (packs CherryMX, Topre, EG, APEX Pro TKL / Wallhack K-001 par enxircy et [mechvibes-classic-pack](https://github.com/ghoomfrog/mechvibes-classic-pack)).
