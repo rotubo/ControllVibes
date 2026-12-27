@@ -31,6 +31,7 @@ python controllvibes.py --pack classic --volume 0.5
 - **DERNIERS APPUIS** : les 6 derniers boutons pressés avec le son joué (les tests y apparaissent avec ♪).
 - **VOLUME** : curseur en bas, appliqué en direct et mémorisé.
 - **SORTIE AUDIO** : choix du périphérique de sortie et bouton micro virtuel (VB-Cable / VoiceMeeter).
+- **ENTRÉE AUDIO** : choix du micro à mélanger aux clics (voix + sons) pour envoyer le tout dans la sortie.
 - En haut à droite : état de la manette (connectée / en attente, rebranchement à chaud géré).
 
 ## Packs installés (29)
@@ -93,15 +94,16 @@ Sur les packs v2, chaque bouton joue le **down** à l'appui puis le **up** au re
 
 ## Mode micro (micro virtuel)
 
-L'app peut envoyer les sons dans ton micro pour que tes amis les entendent en jeu ou sur Discord :
+L'app peut mélanger **ta voix + les sons du clavier** et envoyer le tout vers une sortie (micro virtuel, casque…) :
 
 1. Installe **VB-Audio Virtual Cable** (gratuit, vb-audio.com/Cable) puis redémarre le PC si demandé.
-2. Dans l'app, ligne **SORTIE AUDIO** en bas : clique sur **Configurer le micro virtuel** (ou choisis « CABLE Input » dans la liste) puis **Actualiser** si besoin.
-3. Dans Discord / ton jeu / OBS, choisis **« CABLE Output »** comme microphone.
+2. Dans l'app, ligne **SORTIE AUDIO** : clique sur **Configurer le micro virtuel** (choisit « CABLE Input ») — ou sélectionne-le dans la liste.
+3. Ligne **ENTRÉE AUDIO** : choisis ton micro (ex. « Microphone (High Definition Audio Device) » ou une entrée SteelSeries Sonar). L'app ouvre le micro, mélange ta voix avec les clics et envoie le résultat dans la sortie choisie. Sans micro sélectionné, seuls les clics sont envoyés.
+4. Dans Discord / ton jeu / OBS, choisis **« CABLE Output »** comme microphone.
 
-L'app détecte automatiquement les sorties virtuelles (VB-Cable, VoiceMeeter) et affiche alors un bouton vert **Envoyer dans le micro**. Le choix est mémorisé (`audio_device` dans `config.json`) et peut aussi être passé en ligne de commande : `python controllvibes.py --cli --device "CABLE Input (VB-Audio Virtual Cable)"`.
+L'app détecte les sorties virtuelles (VB-Cable, VoiceMeeter) et affiche un bouton vert **Envoyer dans le micro**. Le mixeur micro utilise PortAudio (`sounddevice`) : il s'ouvre au taux natif du périphérique (48 kHz en général) et rééchantillonne les clics (44,1 kHz) en temps réel. Les choix sont mémorisés (`audio_device`, `input_device`) et disponibles en CLI : `python controllvibes.py --cli --device "CABLE Input (VB-Audio Virtual Cable)"`.
 
-Sans câble virtuel, la sortie audio normale reste utilisable (toutes les sorties de la carte son sont listées : haut-parleurs, casque, etc.).
+Sans câble virtuel : `ENTRÉE AUDIO` + sortie casque permet de s'écouter (attention au larsen avec des haut-parleurs).
 
 ## Personnalisation — `config.json`
 
@@ -113,6 +115,7 @@ Sans câble virtuel, la sortie audio normale reste utilisable (toutes les sortie
 | `normalize` | cale chaque son au maximum (`0.97`) avant le boost (défaut `true`) |
 | `always_on_top` | fenêtre épinglée au-dessus des autres, via la case « Rester au-dessus » (défaut `false`, laisse Alt+Tab et les autres fenêtres normales) |
 | `audio_device` | sortie audio choisie dans « SORTIE AUDIO » (`""` = sortie par défaut, ou nom exact du périphérique, ex. `CABLE Input (VB-Audio Virtual Cable)`) |
+| `input_device` | micro choisi dans « ENTRÉE AUDIO » pour mélanger la voix aux sons (`""` = désactivé ; sinon nom affiché du micro) |
 | `sounds_dir` | dossier du pack classic |
 | `trigger_press_threshold` / `trigger_release_threshold` | seuils des gâchettes |
 | `groups` | (pack classic) groupe → fichiers `.wav` |
@@ -141,7 +144,7 @@ Le dossier `site/` contient un site statique complet (aucun serveur, aucune dép
 Régénérer le site après modification des packs ou de l'exe :
 
 ```powershell
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name "ControllVibes" --icon "assets\icon.ico" --add-data "sounds;sounds" --add-data "assets;assets" --hidden-import gui --hidden-import pygame._sdl2.controller --collect-submodules pygame --distpath dist --workpath build "controllvibes.py"
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name "ControllVibes" --icon "assets\icon.ico" --add-data "sounds;sounds" --add-data "assets;assets" --hidden-import gui --hidden-import pygame._sdl2.controller --collect-submodules pygame --collect-all sounddevice --distpath dist --workpath build "controllvibes.py"
 copy "dist\ControllVibes.exe" "ControllVibes.exe"
 python site_tools\build_site.py
 ```

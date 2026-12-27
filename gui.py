@@ -11,6 +11,7 @@ import pygame
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
 import controllvibes as core
+import micmix
 
 BG = "#f2ecdf"
 CARD = "#fbf7ef"
@@ -90,11 +91,13 @@ class App:
 
         root.title("ControllVibes")
         root.configure(bg=BG)
-        root.geometry("960x820")
-        root.minsize(900, 740)
+        root.geometry("960x850")
+        root.minsize(900, 770)
         self._device_labels: dict[str, str] = {"Par défaut": ""}
         self.output_devices: list[str] = []
         self.virtual_output: str | None = None
+        self._input_labels: dict[str, int | None] = {"Désactivée": None}
+        self.mic_mixer = None
         try:
             icon_path = core.BASE_DIR / "assets" / "icon.ico"
             if icon_path.is_file():
@@ -126,6 +129,7 @@ class App:
         self._build_ui()
         self._build_rows()
         self._rebuild_output_menu()
+        self._rebuild_input_menu()
 
         wanted = pack_override or cfg.get("pack") or core.DEFAULT_PACK
         if wanted not in self.by_id and self.packs:
@@ -142,6 +146,10 @@ class App:
             on_status=self._on_status,
         )
         self._update_status(False, None)
+        saved_input = self.cfg.get("input_device") or ""
+        if saved_input and saved_input in self._input_labels and self._input_labels.get(saved_input) is not None:
+            self.input_var.set(saved_input)
+            self._apply_input(self._input_labels[saved_input], save=False)
         root.protocol("WM_DELETE_WINDOW", self._close)
         root.bind("<Up>", lambda _e: self._cycle(-1))
         root.bind("<Down>", lambda _e: self._cycle(1))
@@ -371,7 +379,7 @@ class App:
             padx=8,
             pady=4,
             anchor="w",
-            width=32,
+            width=38,
             cursor="hand2",
         )
         self.output_menu["menu"].config(
@@ -412,8 +420,38 @@ class App:
             pady=4,
         )
         self.refresh_btn.grid(row=0, column=3, sticky="w")
+
+        tk.Label(audio_bar, text="ENTRÉE AUDIO", font=self.f_section, bg=BG, fg=ACCENT).grid(
+            row=1, column=0, sticky="w", pady=(7, 0)
+        )
+        self.input_var = tk.StringVar(value="Désactivée")
+        self.input_menu = tk.OptionMenu(audio_bar, self.input_var, "Désactivée", command=self._choose_input)
+        self.input_menu.config(
+            font=self.f_small,
+            bg=CARD,
+            fg=INK,
+            activebackground=BG,
+            activeforeground=INK,
+            relief="flat",
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=RULE,
+            highlightcolor=ACCENT,
+            padx=8,
+            pady=4,
+            anchor="w",
+            width=38,
+            cursor="hand2",
+        )
+        self.input_menu["menu"].config(
+            font=self.f_small, bg=CARD, fg=INK, activebackground=ACCENT, activeforeground=CREAM, bd=0, tearoff=0
+        )
+        self.input_menu.grid(row=1, column=1, sticky="w", padx=(12, 10), pady=(7, 0))
+        self.mic_state_label = tk.Label(audio_bar, text="", font=self.f_small, bg=BG, fg=SOFT, anchor="w")
+        self.mic_state_label.grid(row=1, column=2, columnspan=4, sticky="w", pady=(7, 0))
+
         self.audio_hint = tk.Label(audio_bar, text="", font=self.f_small, bg=BG, fg=SOFT, anchor="w")
-        self.audio_hint.grid(row=1, column=0, columnspan=6, sticky="w", pady=(4, 0))
+        self.audio_hint.grid(row=2, column=0, columnspan=6, sticky="w", pady=(5, 0))
 
     def _build_rows(self) -> None:
         for widgets in self.row_widgets.values():
@@ -702,31 +740,140 @@ class App:
                 self.volume_slider.set_value(bank.volume)
             except Exception as exc:
                 messagebox.showerror("Sortie audio", f"Sortie changée, mais sons non rechargés :\n{exc}", parent=self.root)
+        if self.mic_mixer is not None:
+            input_index = self._input_labels.get(self.input_var.get())
+            try:
+                out_index = micmix.resolve_output_index(device or None)
+                mixer = micmix.MicMixer(input_index, out_index, click_volume=float(self.cfg.get("volume", 1.0)))
+                mixer.start()
+                self._stop_mic_mixer()
+                self.mic_mixer = mixer
+                if self.bank is not None:
+                    self.bank.player = mixer.play
+            except Exception as exc:
+                self._stop_mic_mixer()
+                self.cfg["input_device"] = ""
+                self.input_var.set("Désactivée")
+                messagebox.showerror(
+                    "Entrée audio", f"Sortie changée, mais le micro n'a pas pu être rouvert :\n{exc}", parent=self.root
+                )
         self._update_audio_hint()
         self._schedule_save(0)
+
+    def _rebuild_input_menu(self) -> None:
+        self._input_labels = {"Désactivée": None}
+        labels = ["Désactivée"]
+        choices = micmix.list_input_choices() if micmix.available() else []
+        for name, index in choices:
+            label = name
+            counter = 2
+            while label in self._input_labels:
+                label = f"{name} ({counter})"
+                counter += 1
+            self._input_labels[label] = index
+            labels.append(label)
+        menu = self.input_menu["menu"]
+        menu.delete(0, "end")
+        for label in labels:
+            menu.add_command(label=label, command=lambda value=label: self._choose_input(value))
+        current = self.cfg.get("input_device") or ""
+        if current not in self._input_labels or self._input_labels.get(current) is None:
+            current = "Désactivée"
+            self.cfg["input_device"] = ""
+        self.input_var.set(current)
+        self._update_audio_hint()
+
+    def _choose_input(self, label: str) -> None:
+        self.input_var.set(label)
+        self._apply_input(self._input_labels.get(label))
+
+    def _stop_mic_mixer(self) -> None:
+        if self.mic_mixer is not None:
+            try:
+                self.mic_mixer.stop()
+            except Exception:
+                pass
+            self.mic_mixer = None
+        if getattr(self, "bank", None) is not None:
+            self.bank.player = None
+
+    def _apply_input(self, index: int | None, save: bool = True) -> None:
+        label = next((lab for lab, idx in self._input_labels.items() if idx == index), "Désactivée")
+        self._stop_mic_mixer()
+        if index is None:
+            self.cfg["input_device"] = ""
+            self._update_audio_hint()
+            if save:
+                self._schedule_save(0)
+            return
+        try:
+            out_index = micmix.resolve_output_index(self.cfg.get("audio_device") or None)
+            mixer = micmix.MicMixer(index, out_index, click_volume=float(self.cfg.get("volume", 1.0)))
+            mixer.start()
+        except Exception as exc:
+            self.cfg["input_device"] = ""
+            self.input_var.set("Désactivée")
+            self._update_audio_hint()
+            if save:
+                self._schedule_save(0)
+            messagebox.showerror("Entrée audio", f"Impossible d'ouvrir le micro :\n{exc}", parent=self.root)
+            return
+        self.mic_mixer = mixer
+        if self.bank is not None:
+            self.bank.player = mixer.play
+        self.cfg["input_device"] = label
+        self._update_audio_hint()
+        if save:
+            self._schedule_save(0)
 
     def _update_audio_hint(self) -> None:
         if not hasattr(self, "audio_hint"):
             return
         device = self.cfg.get("audio_device") or ""
-        if core.is_virtual_output(device):
+        mic_on = getattr(self, "mic_mixer", None) is not None
+        if mic_on and core.is_virtual_output(device):
             self.micro_btn.config(text="Micro virtuel actif", bg=MOSS, activebackground="#4a5730")
-            self.audio_hint.config(
-                text=f"Micro virtuel actif ({device}) : dans Discord/jeu, choisis « CABLE Output » (ou l'entrée VoiceMeeter) comme micro.",
-                fg=MOSS,
+            hint, fg = (
+                "Micro virtuel actif : ta voix + les sons sortent dans la sortie virtuelle → prends « CABLE Output » (ou l'entrée virtuelle) comme micro dans Discord/jeu.",
+                MOSS,
+            )
+        elif mic_on:
+            if self.virtual_output:
+                self.micro_btn.config(text="Envoyer dans le micro", bg=MOSS, activebackground="#4a5730")
+            else:
+                self.micro_btn.config(text="Configurer le micro virtuel", bg=ACCENT, activebackground=ACCENT_DARK)
+            hint, fg = (
+                f"Mix micro actif vers « {device or 'Par défaut'} » : ta voix et les sons sont mélangés. Pour le micro des amis : choisis « CABLE Input » en sortie.",
+                MOSS,
+            )
+        elif core.is_virtual_output(device):
+            self.micro_btn.config(text="Micro virtuel actif", bg=MOSS, activebackground="#4a5730")
+            hint, fg = (
+                f"Micro virtuel actif ({device}) : dans Discord/jeu, choisis « CABLE Output » (ou l'entrée VoiceMeeter) comme micro.",
+                MOSS,
             )
         elif self.virtual_output:
             self.micro_btn.config(text="Envoyer dans le micro", bg=MOSS, activebackground="#4a5730")
-            self.audio_hint.config(
-                text=f"Micro virtuel détecté ({self.virtual_output}) : clique sur « Envoyer dans le micro » pour router les sons dedans.",
-                fg=SOFT,
+            hint, fg = (
+                f"Micro virtuel détecté ({self.virtual_output}) : clique sur « Envoyer dans le micro » pour router les sons dedans.",
+                SOFT,
             )
         else:
             self.micro_btn.config(text="Configurer le micro virtuel", bg=ACCENT, activebackground=ACCENT_DARK)
-            self.audio_hint.config(
-                text="Micro : installe VB-Audio Virtual Cable, puis choisis « CABLE Input » ici et « CABLE Output » comme micro dans Discord/jeu.",
-                fg=SOFT,
+            hint, fg = (
+                "Micro : installe VB-Audio Virtual Cable, puis choisis « CABLE Input » ici et « CABLE Output » comme micro dans Discord/jeu.",
+                SOFT,
             )
+        self.audio_hint.config(text=hint, fg=fg)
+        if hasattr(self, "mic_state_label"):
+            if mic_on:
+                self.mic_state_label.config(
+                    text="● Micro ouvert — voix + sons mélangés", fg=MOSS
+                )
+            else:
+                self.mic_state_label.config(
+                    text="Choisis un micro pour mélanger ta voix aux clics.", fg=SOFT
+                )
 
     def _micro_action(self) -> None:
         import webbrowser
@@ -771,6 +918,8 @@ class App:
         self.volume_label.config(text=f"{int(round(value * 100))}%")
         if self.bank is not None:
             self.bank.set_volume(value)
+        if self.mic_mixer is not None:
+            self.mic_mixer.set_click_volume(value)
         self._schedule_save(350)
 
     def _schedule_save(self, delay: int) -> None:
@@ -868,6 +1017,7 @@ class App:
         self._poll_job = self.root.after(10, self._poll)
 
     def _close(self) -> None:
+        self._stop_mic_mixer()
         if self._save_job is not None:
             try:
                 self.root.after_cancel(self._save_job)

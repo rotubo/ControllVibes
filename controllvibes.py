@@ -45,6 +45,7 @@ DEFAULT_CONFIG = {
     "normalize": True,
     "always_on_top": False,
     "audio_device": "",
+    "input_device": "",
     "sounds_dir": DEFAULT_SOUNDS_DIR,
     "trigger_press_threshold": 0.6,
     "trigger_release_threshold": 0.35,
@@ -192,6 +193,7 @@ def load_config() -> dict:
     merged["normalize"] = bool(merged.get("normalize", True))
     merged["always_on_top"] = bool(merged.get("always_on_top", False))
     merged["audio_device"] = str(merged.get("audio_device") or "")
+    merged["input_device"] = str(merged.get("input_device") or "")
     return merged
 
 
@@ -581,6 +583,7 @@ class PackBank:
         self.press: dict[str, list[tuple[str, pygame.mixer.Sound]]] = {}
         self.release: dict[str, list[tuple[str, pygame.mixer.Sound]]] = {}
         self.bindings: dict | None = None
+        self.player = None  # callable(pcm_bytes) : utilisé par le mixeur micro
         self._all: list[pygame.mixer.Sound] = []
         if info.kind == "classic":
             self._load_classic(cfg)
@@ -591,7 +594,11 @@ class PackBank:
         self.set_volume(self.volume)
 
     def _add(self, table: dict, group: str, label: str, snd: pygame.mixer.Sound) -> None:
-        table.setdefault(group, []).append((label, snd))
+        try:
+            raw = snd.get_raw()
+        except Exception:
+            raw = None
+        table.setdefault(group, []).append((label, snd, raw))
         self._all.append(snd)
 
     def _prep(self, snd: pygame.mixer.Sound) -> pygame.mixer.Sound:
@@ -723,8 +730,11 @@ class PackBank:
             entries = self.press.get("keys")
         if not entries:
             return None
-        label, snd = random.choice(entries)
-        snd.play()
+        label, snd, raw = random.choice(entries)
+        if self.player is not None and raw:
+            self.player(raw)
+        else:
+            snd.play()
         return label
 
     def test_order(self) -> list[str]:
@@ -1071,6 +1081,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--test", action="store_true", help="joue un échantillon du pack puis quitte")
     parser.add_argument("--list", action="store_true", help="affiche manettes, packs et raccordements")
     parser.add_argument("--cli", action="store_true", help="mode console sans interface graphique")
+    parser.add_argument("--devices", action="store_true", help="liste les sorties audio et les entrées micro disponibles")
     parser.add_argument("--pack", default=None, help="id du pack à utiliser (ex. cherrymx-red-abs)")
     parser.add_argument("--volume", type=float, default=None, help="volume de la session (0.0 à 1.0)")
     parser.add_argument("--device", default=None, help="sortie audio à utiliser (ex. « CABLE Input » pour le micro virtuel)")
@@ -1085,6 +1096,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.list:
         info, packs = resolve_pack(cfg, args.pack)
         print_list(cfg, info, packs)
+        return 0
+
+    if args.devices:
+        init_audio(cfg.get("audio_device") or None)
+        print("Sorties audio :")
+        for name in list_output_devices():
+            print("  -", name)
+        try:
+            import micmix
+
+            print("Entrées micro :")
+            for name, _index in micmix.list_input_choices():
+                print("  -", name)
+        except Exception as exc:
+            print("  (entrées indisponibles :", exc, ")")
+        try:
+            pygame.quit()
+        except Exception:
+            pass
         return 0
 
     if args.test or args.cli:
