@@ -44,6 +44,7 @@ DEFAULT_CONFIG = {
     "boost": 2.0,
     "normalize": True,
     "always_on_top": False,
+    "audio_device": "",
     "sounds_dir": DEFAULT_SOUNDS_DIR,
     "trigger_press_threshold": 0.6,
     "trigger_release_threshold": 0.35,
@@ -190,6 +191,7 @@ def load_config() -> dict:
     merged["boost"] = max(1.0, min(6.0, float(merged.get("boost", 2.0))))
     merged["normalize"] = bool(merged.get("normalize", True))
     merged["always_on_top"] = bool(merged.get("always_on_top", False))
+    merged["audio_device"] = str(merged.get("audio_device") or "")
     return merged
 
 
@@ -732,14 +734,72 @@ class PackBank:
 # --------------------------------------------------------------------------- audio / manette
 
 
-def init_audio() -> None:
+VIRTUAL_OUTPUT_HINTS = (
+    "cable input",
+    "vb-audio",
+    "voicemeeter input",
+    "voicemeeter aux input",
+    "virtual cable",
+    "virtual audio cable",
+    "cable-a",
+    "cable-b",
+)
+
+
+def _apply_mixer_device(device_name: str | None) -> None:
+    """(Ré)initialise le mixer pygame sur une sortie précise (None = sortie par défaut)."""
+    pygame.mixer.quit()
+    try:
+        pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512, devicename=device_name or None)
+    except pygame.error:
+        if device_name:
+            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
+        else:
+            raise
+    pygame.mixer.set_num_channels(32)
+
+
+def init_audio(device_name: str | None = None) -> None:
     pygame.mixer.pre_init(44100, -16, 2, 512)
     pygame.init()
-    pygame.mixer.set_num_channels(32)
+    try:
+        _apply_mixer_device(device_name)
+    except pygame.error:
+        _apply_mixer_device(None)
     try:
         sdl_ctrl.init()
     except Exception:
         pass
+
+
+def list_output_devices() -> list[str]:
+    try:
+        from pygame._sdl2 import audio as sdl_audio
+
+        return [str(name) for name in sdl_audio.get_audio_device_names(False)]
+    except Exception:
+        return []
+
+
+def set_audio_device(device_name: str | None) -> None:
+    """Change la sortie audio du mixer (lève pygame.error si le périphérique refuse l'ouverture)."""
+    _apply_mixer_device(device_name or None)
+
+
+def is_virtual_output(name: str | None) -> bool:
+    low = (name or "").lower()
+    return any(hint in low for hint in VIRTUAL_OUTPUT_HINTS)
+
+
+def find_virtual_output(devices: list[str]) -> str | None:
+    for hint in ("cable input", "cable-a", "cable-b", "voicemeeter input", "voicemeeter aux input"):
+        for device in devices:
+            if hint in device.lower():
+                return device
+    for device in devices:
+        if is_virtual_output(device):
+            return device
+    return None
 
 
 def list_controllers() -> list[str]:
@@ -1013,11 +1073,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cli", action="store_true", help="mode console sans interface graphique")
     parser.add_argument("--pack", default=None, help="id du pack à utiliser (ex. cherrymx-red-abs)")
     parser.add_argument("--volume", type=float, default=None, help="volume de la session (0.0 à 1.0)")
+    parser.add_argument("--device", default=None, help="sortie audio à utiliser (ex. « CABLE Input » pour le micro virtuel)")
     args = parser.parse_args(argv)
 
     cfg = load_config()
     if args.volume is not None:
         cfg["volume"] = max(0.0, min(1.0, args.volume))
+    if args.device is not None:
+        cfg["audio_device"] = args.device
 
     if args.list:
         info, packs = resolve_pack(cfg, args.pack)
@@ -1025,7 +1088,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.test or args.cli:
-        init_audio()
+        init_audio(cfg.get("audio_device") or None)
         try:
             info, _packs = resolve_pack(cfg, args.pack)
             if info is None:

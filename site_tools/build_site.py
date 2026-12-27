@@ -29,11 +29,12 @@ MIX_FREQ, MIX_FMT, MIX_CH = pygame.mixer.get_init()
 assert MIX_FMT == -16 and MIX_CH == 2
 
 import controllvibes as core
+from import_mvpack import SELECTION as MV_SELECTION
 
 SITE = ROOT / "site"
 ASSETS = SITE / "assets"
 PACK_DOWNLOADS = SITE / "downloads" / "packs"
-APP_VERSION = "1.6"
+APP_VERSION = "1.8"
 
 CURATED_KEYS = [
     "KeyA", "KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL", "Semicolon",
@@ -71,6 +72,15 @@ PACK_META = {
     "eg-oreo-classic": {"family": "EG", "switch": "Oreo Classic", "caps": "—", "desc": "Le même EG Oreo en clic complet d'une pièce, sans relâchement séparé."},
     "topre-purple-hybrid-pbt": {"family": "Topre", "switch": "Purple Hybrid", "caps": "PBT", "desc": "Topre à dôme caoutchouc : thock rond, feutré et satisfaisant."},
 }
+
+# Packs importés de la bibliothèque mechvibes.com (voir import_mvpack.py)
+for _mv, _target, _name, _desc, _keyboard, _switch in MV_SELECTION:
+    PACK_META[_target] = {
+        "family": "Communauté",
+        "switch": _keyboard or "—",
+        "caps": _switch or "—",
+        "desc": _desc,
+    }
 
 
 def wav_bytes(samples: array, rate: int) -> bytes:

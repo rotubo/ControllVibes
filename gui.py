@@ -90,8 +90,11 @@ class App:
 
         root.title("ControllVibes")
         root.configure(bg=BG)
-        root.geometry("960x790")
-        root.minsize(900, 700)
+        root.geometry("960x820")
+        root.minsize(900, 740)
+        self._device_labels: dict[str, str] = {"Par défaut": ""}
+        self.output_devices: list[str] = []
+        self.virtual_output: str | None = None
         try:
             icon_path = core.BASE_DIR / "assets" / "icon.ico"
             if icon_path.is_file():
@@ -122,6 +125,7 @@ class App:
 
         self._build_ui()
         self._build_rows()
+        self._rebuild_output_menu()
 
         wanted = pack_override or cfg.get("pack") or core.DEFAULT_PACK
         if wanted not in self.by_id and self.packs:
@@ -343,6 +347,73 @@ class App:
         tk.Label(footer, text="↑ ↓  changer de pack", font=self.f_small, bg=BG, fg=SOFT).grid(
             row=0, column=6, sticky="e"
         )
+
+        # --- sortie audio / micro virtuel
+        audio_bar = tk.Frame(outer, bg=BG)
+        audio_bar.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        audio_bar.grid_columnconfigure(5, weight=1)
+        tk.Label(audio_bar, text="SORTIE AUDIO", font=self.f_section, bg=BG, fg=ACCENT).grid(
+            row=0, column=0, sticky="w"
+        )
+        self.output_var = tk.StringVar(value="Par défaut")
+        self.output_menu = tk.OptionMenu(audio_bar, self.output_var, "Par défaut", command=self._choose_output)
+        self.output_menu.config(
+            font=self.f_small,
+            bg=CARD,
+            fg=INK,
+            activebackground=BG,
+            activeforeground=INK,
+            relief="flat",
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=RULE,
+            highlightcolor=ACCENT,
+            padx=8,
+            pady=4,
+            anchor="w",
+            width=32,
+            cursor="hand2",
+        )
+        self.output_menu["menu"].config(
+            font=self.f_small, bg=CARD, fg=INK, activebackground=ACCENT, activeforeground=CREAM, bd=0, tearoff=0
+        )
+        self.output_menu.grid(row=0, column=1, sticky="w", padx=(12, 10))
+        self.micro_btn = tk.Button(
+            audio_bar,
+            text="Configurer le micro virtuel",
+            command=self._micro_action,
+            font=self.f_small,
+            bg=ACCENT,
+            fg=CREAM,
+            activebackground=ACCENT_DARK,
+            activeforeground=CREAM,
+            relief="flat",
+            bd=0,
+            padx=12,
+            pady=5,
+            cursor="hand2",
+            highlightthickness=0,
+        )
+        self.micro_btn.grid(row=0, column=2, sticky="w", padx=(0, 6))
+        self.refresh_btn = tk.Button(
+            audio_bar,
+            text="Actualiser",
+            command=self._rebuild_output_menu,
+            font=self.f_small,
+            bg=BG,
+            fg=SOFT,
+            activebackground=BG,
+            activeforeground=INK,
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            cursor="hand2",
+            padx=4,
+            pady=4,
+        )
+        self.refresh_btn.grid(row=0, column=3, sticky="w")
+        self.audio_hint = tk.Label(audio_bar, text="", font=self.f_small, bg=BG, fg=SOFT, anchor="w")
+        self.audio_hint.grid(row=1, column=0, columnspan=6, sticky="w", pady=(4, 0))
 
     def _build_rows(self) -> None:
         for widgets in self.row_widgets.values():
@@ -580,6 +651,112 @@ class App:
             parts.append(f"boost ×{boost:g}")
         return "  ·  ".join(parts)
 
+    # ------------------------------------------------------------------ sortie audio / micro
+
+    def _rebuild_output_menu(self) -> None:
+        self.output_devices = core.list_output_devices()
+        self.virtual_output = core.find_virtual_output(self.output_devices)
+        self._device_labels = {"Par défaut": ""}
+        labels = ["Par défaut"]
+        for name in self.output_devices:
+            label = name
+            counter = 2
+            while label in self._device_labels:
+                label = f"{name} ({counter})"
+                counter += 1
+            self._device_labels[label] = name
+            labels.append(label)
+        menu = self.output_menu["menu"]
+        menu.delete(0, "end")
+        for label in labels:
+            menu.add_command(label=label, command=lambda value=label: self._choose_output(value))
+        current = self.cfg.get("audio_device") or ""
+        current_label = next((lab for lab, dev in self._device_labels.items() if dev == current), "Par défaut")
+        self.output_var.set(current_label)
+        self._update_audio_hint()
+
+    def _choose_output(self, label: str) -> None:
+        self.output_var.set(label)
+        device = self._device_labels.get(label, "")
+        self._apply_output(device)
+
+    def _apply_output(self, device: str) -> None:
+        info = self.bank.info if getattr(self, "bank", None) is not None else None
+        try:
+            core.set_audio_device(device or None)
+        except Exception as exc:
+            messagebox.showerror("Sortie audio", f"Impossible d'ouvrir cette sortie :\n{exc}", parent=self.root)
+            current = self.cfg.get("audio_device") or ""
+            self.output_var.set(next((lab for lab, dev in self._device_labels.items() if dev == current), "Par défaut"))
+            try:
+                core.set_audio_device(current or None)
+            except Exception:
+                pass
+            return
+        self.cfg["audio_device"] = device or ""
+        if info is not None and self.listener is not None:
+            try:
+                bank = core.PackBank(info, self.cfg)
+                self.bank = bank
+                self.listener.set_bank(bank)
+                self.volume_slider.set_value(bank.volume)
+            except Exception as exc:
+                messagebox.showerror("Sortie audio", f"Sortie changée, mais sons non rechargés :\n{exc}", parent=self.root)
+        self._update_audio_hint()
+        self._schedule_save(0)
+
+    def _update_audio_hint(self) -> None:
+        if not hasattr(self, "audio_hint"):
+            return
+        device = self.cfg.get("audio_device") or ""
+        if core.is_virtual_output(device):
+            self.micro_btn.config(text="Micro virtuel actif", bg=MOSS, activebackground="#4a5730")
+            self.audio_hint.config(
+                text=f"Micro virtuel actif ({device}) : dans Discord/jeu, choisis « CABLE Output » (ou l'entrée VoiceMeeter) comme micro.",
+                fg=MOSS,
+            )
+        elif self.virtual_output:
+            self.micro_btn.config(text="Envoyer dans le micro", bg=MOSS, activebackground="#4a5730")
+            self.audio_hint.config(
+                text=f"Micro virtuel détecté ({self.virtual_output}) : clique sur « Envoyer dans le micro » pour router les sons dedans.",
+                fg=SOFT,
+            )
+        else:
+            self.micro_btn.config(text="Configurer le micro virtuel", bg=ACCENT, activebackground=ACCENT_DARK)
+            self.audio_hint.config(
+                text="Micro : installe VB-Audio Virtual Cable, puis choisis « CABLE Input » ici et « CABLE Output » comme micro dans Discord/jeu.",
+                fg=SOFT,
+            )
+
+    def _micro_action(self) -> None:
+        import webbrowser
+
+        self._rebuild_output_menu()
+        device = self.cfg.get("audio_device") or ""
+        if core.is_virtual_output(device):
+            messagebox.showinfo(
+                "Micro virtuel",
+                "C'est déjà actif !\n\nDans Discord, ton jeu ou OBS, choisis « CABLE Output » (ou l'entrée VoiceMeeter) comme microphone.",
+                parent=self.root,
+            )
+            return
+        if self.virtual_output:
+            label = next((lab for lab, dev in self._device_labels.items() if dev == self.virtual_output), None)
+            if label:
+                self._choose_output(label)
+            return
+        open_it = messagebox.askyesno(
+            "Micro virtuel",
+            "Pour que tes amis entendent les sons du clavier dans ton micro, il faut un câble audio virtuel (gratuit) :\n\n"
+            "1. Installe VB-Audio Virtual Cable (redémarrage conseillé)\n"
+            "2. Reviens ici et clique sur « Configurer le micro virtuel » → l'app bascule sur « CABLE Input »\n"
+            "3. Dans Discord / ton jeu / OBS, choisis « CABLE Output » comme micro\n\n"
+            "Ouvrir vb-audio.com/cable dans le navigateur ?",
+            parent=self.root,
+        )
+        if open_it:
+            webbrowser.open("https://vb-audio.com/Cable/")
+
     def _toggle_topmost(self) -> None:
         value = bool(self.topmost_var.get())
         self.cfg["always_on_top"] = value
@@ -707,7 +884,7 @@ class App:
 
 
 def run_gui(cfg: dict, pack_override: str | None = None) -> int:
-    core.init_audio()
+    core.init_audio(cfg.get("audio_device") or None)
     root = tk.Tk()
     try:
         App(root, cfg, pack_override)

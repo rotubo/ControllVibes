@@ -1,0 +1,987 @@
+{
+  "config_version": "2",
+  "id": "aula-f75-reaper",
+  "name": "AULA F75 · Leobog Reaper",
+  "author": "! Scarface",
+  "description": "AULA F75 avec switches Leobog Reaper, enregistré par ! Scarface : creamy léger et rapide, très proche du F75 Max.",
+  "tags": [
+    "rog",
+    "azoth extreme",
+    "nx snow",
+    "mechanical"
+  ],
+  "category": "realistic",
+  "switch_type": "linear",
+  "definition_method": "single",
+  "audio_file": "audio.ogg",
+  "soundpack_type": "Keyboard",
+  "options": {
+    "random_pitch": false,
+    "recommended_volume": 1.0
+  },
+  "definitions": {
+    "KeyA": {
+      "timing": [
+        [
+          0,
+          150
+        ]
+      ]
+    },
+    "KeyB": {
+      "timing": [
+        [
+          165,
+          315
+        ]
+      ]
+    },
+    "KeyC": {
+      "timing": [
+        [
+          330,
+          480
+        ]
+      ]
+    },
+    "KeyD": {
+      "timing": [
+        [
+          495,
+          645
+        ]
+      ]
+    },
+    "KeyE": {
+      "timing": [
+        [
+          660,
+          810
+        ]
+      ]
+    },
+    "KeyF": {
+      "timing": [
+        [
+          825,
+          975
+        ]
+      ]
+    },
+    "KeyG": {
+      "timing": [
+        [
+          990,
+          1140
+        ]
+      ]
+    },
+    "KeyH": {
+      "timing": [
+        [
+          1155,
+          1305
+        ]
+      ]
+    },
+    "KeyI": {
+      "timing": [
+        [
+          1320,
+          1470
+        ]
+      ]
+    },
+    "KeyJ": {
+      "timing": [
+        [
+          1485,
+          1635
+        ]
+      ]
+    },
+    "KeyK": {
+      "timing": [
+        [
+          1650,
+          1800
+        ]
+      ]
+    },
+    "KeyL": {
+      "timing": [
+        [
+          1815,
+          1965
+        ]
+      ]
+    },
+    "KeyM": {
+      "timing": [
+        [
+          1980,
+          2130
+        ]
+      ]
+    },
+    "KeyN": {
+      "timing": [
+        [
+          2145,
+          2295
+        ]
+      ]
+    },
+    "KeyO": {
+      "timing": [
+        [
+          2310,
+          2460
+        ]
+      ]
+    },
+    "KeyP": {
+      "timing": [
+        [
+          2475,
+          2625
+        ]
+      ]
+    },
+    "KeyQ": {
+      "timing": [
+        [
+          2640,
+          2790
+        ]
+      ]
+    },
+    "KeyR": {
+      "timing": [
+        [
+          2805,
+          2955
+        ]
+      ]
+    },
+    "KeyS": {
+      "timing": [
+        [
+          2970,
+          3120
+        ]
+      ]
+    },
+    "KeyT": {
+      "timing": [
+        [
+          3135,
+          3285
+        ]
+      ]
+    },
+    "KeyU": {
+      "timing": [
+        [
+          3300,
+          3450
+        ]
+      ]
+    },
+    "KeyV": {
+      "timing": [
+        [
+          3465,
+          3615
+        ]
+      ]
+    },
+    "KeyW": {
+      "timing": [
+        [
+          3630,
+          3780
+        ]
+      ]
+    },
+    "KeyX": {
+      "timing": [
+        [
+          3795,
+          3945
+        ]
+      ]
+    },
+    "KeyY": {
+      "timing": [
+        [
+          3960,
+          4110
+        ]
+      ]
+    },
+    "KeyZ": {
+      "timing": [
+        [
+          4125,
+          4275
+        ]
+      ]
+    },
+    "Digit0": {
+      "timing": [
+        [
+          4290,
+          4440
+        ]
+      ]
+    },
+    "Digit1": {
+      "timing": [
+        [
+          4455,
+          4605
+        ]
+      ]
+    },
+    "Digit2": {
+      "timing": [
+        [
+          4620,
+          4770
+        ]
+      ]
+    },
+    "Digit3": {
+      "timing": [
+        [
+          4785,
+          4935
+        ]
+      ]
+    },
+    "Digit4": {
+      "timing": [
+        [
+          4950,
+          5100
+        ]
+      ]
+    },
+    "Digit5": {
+      "timing": [
+        [
+          5115,
+          5265
+        ]
+      ]
+    },
+    "Digit6": {
+      "timing": [
+        [
+          5280,
+          5430
+        ]
+      ]
+    },
+    "Digit7": {
+      "timing": [
+        [
+          5445,
+          5595
+        ]
+      ]
+    },
+    "Digit8": {
+      "timing": [
+        [
+          5610,
+          5760
+        ]
+      ]
+    },
+    "Digit9": {
+      "timing": [
+        [
+          5775,
+          5925
+        ]
+      ]
+    },
+    "Minus": {
+      "timing": [
+        [
+          5940,
+          6090
+        ]
+      ]
+    },
+    "Equal": {
+      "timing": [
+        [
+          6105,
+          6255
+        ]
+      ]
+    },
+    "BracketLeft": {
+      "timing": [
+        [
+          6270,
+          6420
+        ]
+      ]
+    },
+    "BracketRight": {
+      "timing": [
+        [
+          6435,
+          6585
+        ]
+      ]
+    },
+    "Backslash": {
+      "timing": [
+        [
+          6600,
+          6750
+        ]
+      ]
+    },
+    "Semicolon": {
+      "timing": [
+        [
+          6765,
+          6915
+        ]
+      ]
+    },
+    "Quote": {
+      "timing": [
+        [
+          6930,
+          7080
+        ]
+      ]
+    },
+    "Backquote": {
+      "timing": [
+        [
+          7095,
+          7245
+        ]
+      ]
+    },
+    "Comma": {
+      "timing": [
+        [
+          7260,
+          7410
+        ]
+      ]
+    },
+    "Period": {
+      "timing": [
+        [
+          7425,
+          7575
+        ]
+      ]
+    },
+    "Slash": {
+      "timing": [
+        [
+          7590,
+          7740
+        ]
+      ]
+    },
+    "Space": {
+      "timing": [
+        [
+          7755,
+          7905
+        ]
+      ]
+    },
+    "Enter": {
+      "timing": [
+        [
+          7920,
+          8070
+        ]
+      ]
+    },
+    "Escape": {
+      "timing": [
+        [
+          8085,
+          8235
+        ]
+      ]
+    },
+    "Backspace": {
+      "timing": [
+        [
+          8250,
+          8400
+        ]
+      ]
+    },
+    "Tab": {
+      "timing": [
+        [
+          8415,
+          8565
+        ]
+      ]
+    },
+    "CapsLock": {
+      "timing": [
+        [
+          8580,
+          8730
+        ]
+      ]
+    },
+    "ShiftLeft": {
+      "timing": [
+        [
+          8745,
+          8895
+        ]
+      ]
+    },
+    "ShiftRight": {
+      "timing": [
+        [
+          8910,
+          9060
+        ]
+      ]
+    },
+    "ControlLeft": {
+      "timing": [
+        [
+          9075,
+          9225
+        ]
+      ]
+    },
+    "ControlRight": {
+      "timing": [
+        [
+          9240,
+          9390
+        ]
+      ]
+    },
+    "AltLeft": {
+      "timing": [
+        [
+          9405,
+          9555
+        ]
+      ]
+    },
+    "AltRight": {
+      "timing": [
+        [
+          9570,
+          9720
+        ]
+      ]
+    },
+    "MetaLeft": {
+      "timing": [
+        [
+          9735,
+          9885
+        ]
+      ]
+    },
+    "MetaRight": {
+      "timing": [
+        [
+          9900,
+          10050
+        ]
+      ]
+    },
+    "ContextMenu": {
+      "timing": [
+        [
+          10065,
+          10215
+        ]
+      ]
+    },
+    "ArrowUp": {
+      "timing": [
+        [
+          10230,
+          10380
+        ]
+      ]
+    },
+    "ArrowDown": {
+      "timing": [
+        [
+          10395,
+          10545
+        ]
+      ]
+    },
+    "ArrowLeft": {
+      "timing": [
+        [
+          10560,
+          10710
+        ]
+      ]
+    },
+    "ArrowRight": {
+      "timing": [
+        [
+          10725,
+          10875
+        ]
+      ]
+    },
+    "Insert": {
+      "timing": [
+        [
+          10890,
+          11040
+        ]
+      ]
+    },
+    "Delete": {
+      "timing": [
+        [
+          11055,
+          11205
+        ]
+      ]
+    },
+    "Home": {
+      "timing": [
+        [
+          11220,
+          11370
+        ]
+      ]
+    },
+    "End": {
+      "timing": [
+        [
+          11385,
+          11535
+        ]
+      ]
+    },
+    "PageUp": {
+      "timing": [
+        [
+          11550,
+          11700
+        ]
+      ]
+    },
+    "PageDown": {
+      "timing": [
+        [
+          11715,
+          11865
+        ]
+      ]
+    },
+    "PrintScreen": {
+      "timing": [
+        [
+          11880,
+          12030
+        ]
+      ]
+    },
+    "ScrollLock": {
+      "timing": [
+        [
+          12045,
+          12195
+        ]
+      ]
+    },
+    "Pause": {
+      "timing": [
+        [
+          12210,
+          12360
+        ]
+      ]
+    },
+    "F1": {
+      "timing": [
+        [
+          12375,
+          12525
+        ]
+      ]
+    },
+    "F2": {
+      "timing": [
+        [
+          12540,
+          12690
+        ]
+      ]
+    },
+    "F3": {
+      "timing": [
+        [
+          12705,
+          12855
+        ]
+      ]
+    },
+    "F4": {
+      "timing": [
+        [
+          12870,
+          13020
+        ]
+      ]
+    },
+    "F5": {
+      "timing": [
+        [
+          13035,
+          13185
+        ]
+      ]
+    },
+    "F6": {
+      "timing": [
+        [
+          13200,
+          13350
+        ]
+      ]
+    },
+    "F7": {
+      "timing": [
+        [
+          13365,
+          13515
+        ]
+      ]
+    },
+    "F8": {
+      "timing": [
+        [
+          13530,
+          13680
+        ]
+      ]
+    },
+    "F9": {
+      "timing": [
+        [
+          13695,
+          13845
+        ]
+      ]
+    },
+    "F10": {
+      "timing": [
+        [
+          13860,
+          14010
+        ]
+      ]
+    },
+    "F11": {
+      "timing": [
+        [
+          14025,
+          14175
+        ]
+      ]
+    },
+    "F12": {
+      "timing": [
+        [
+          14190,
+          14340
+        ]
+      ]
+    },
+    "NumLock": {
+      "timing": [
+        [
+          14355,
+          14505
+        ]
+      ]
+    },
+    "Numpad0": {
+      "timing": [
+        [
+          14520,
+          14670
+        ]
+      ]
+    },
+    "Numpad1": {
+      "timing": [
+        [
+          14685,
+          14835
+        ]
+      ]
+    },
+    "Numpad2": {
+      "timing": [
+        [
+          14850,
+          15000
+        ]
+      ]
+    },
+    "Numpad3": {
+      "timing": [
+        [
+          15015,
+          15165
+        ]
+      ]
+    },
+    "Numpad4": {
+      "timing": [
+        [
+          15180,
+          15330
+        ]
+      ]
+    },
+    "Numpad5": {
+      "timing": [
+        [
+          15345,
+          15495
+        ]
+      ]
+    },
+    "Numpad6": {
+      "timing": [
+        [
+          15510,
+          15660
+        ]
+      ]
+    },
+    "Numpad7": {
+      "timing": [
+        [
+          15675,
+          15825
+        ]
+      ]
+    },
+    "Numpad8": {
+      "timing": [
+        [
+          15840,
+          15990
+        ]
+      ]
+    },
+    "Numpad9": {
+      "timing": [
+        [
+          16005,
+          16155
+        ]
+      ]
+    },
+    "NumpadAdd": {
+      "timing": [
+        [
+          16170,
+          16320
+        ]
+      ]
+    },
+    "NumpadSubtract": {
+      "timing": [
+        [
+          16335,
+          16485
+        ]
+      ]
+    },
+    "NumpadMultiply": {
+      "timing": [
+        [
+          16500,
+          16650
+        ]
+      ]
+    },
+    "NumpadDivide": {
+      "timing": [
+        [
+          16665,
+          16815
+        ]
+      ]
+    },
+    "NumpadDecimal": {
+      "timing": [
+        [
+          16830,
+          16980
+        ]
+      ]
+    },
+    "NumpadEnter": {
+      "timing": [
+        [
+          16995,
+          17145
+        ]
+      ]
+    },
+    "IntlBackslash": {
+      "timing": [
+        [
+          17160,
+          17310
+        ]
+      ]
+    },
+    "IntlRo": {
+      "timing": [
+        [
+          17325,
+          17475
+        ]
+      ]
+    },
+    "IntlYen": {
+      "timing": [
+        [
+          17490,
+          17640
+        ]
+      ]
+    },
+    "NumpadComma": {
+      "timing": [
+        [
+          17655,
+          17805
+        ]
+      ]
+    },
+    "F13": {
+      "timing": [
+        [
+          17820,
+          17970
+        ]
+      ]
+    },
+    "F14": {
+      "timing": [
+        [
+          17985,
+          18135
+        ]
+      ]
+    },
+    "F15": {
+      "timing": [
+        [
+          18150,
+          18300
+        ]
+      ]
+    },
+    "F16": {
+      "timing": [
+        [
+          18315,
+          18465
+        ]
+      ]
+    },
+    "F17": {
+      "timing": [
+        [
+          18480,
+          18630
+        ]
+      ]
+    },
+    "F18": {
+      "timing": [
+        [
+          18645,
+          18795
+        ]
+      ]
+    },
+    "F19": {
+      "timing": [
+        [
+          18810,
+          18960
+        ]
+      ]
+    },
+    "F20": {
+      "timing": [
+        [
+          18975,
+          19125
+        ]
+      ]
+    },
+    "F21": {
+      "timing": [
+        [
+          19140,
+          19290
+        ]
+      ]
+    },
+    "F22": {
+      "timing": [
+        [
+          19305,
+          19455
+        ]
+      ]
+    },
+    "F23": {
+      "timing": [
+        [
+          19470,
+          19620
+        ]
+      ]
+    },
+    "F24": {
+      "timing": [
+        [
+          19635,
+          19785
+        ]
+      ]
+    }
+  },
+  "version": "1",
+  "keyboard": "F75",
+  "switch_name": "Leobog Reaper"
+}

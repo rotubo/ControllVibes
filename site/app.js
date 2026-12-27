@@ -12,6 +12,21 @@
   const GROUP_LONG = { keys: "Touches (aléatoire)", space: "Espace", enter: "Entrée", mouse: "Clic souris" };
   const GROUP_SHORT = { keys: "Touches", space: "Espace", enter: "Entrée", mouse: "Souris" };
   const PACK_DOT = {
+    "wob-rainy75-pro": "#c08a3e",
+    "aula-f75-max": "#5c6b3a",
+    "aula-f75": "#6f7d4e",
+    "aula-f75-reaper": "#5c6b3a",
+    "hyperx-alloy-mx-blue": "#4d6b8a",
+    "keychron-q3": "#b0532c",
+    "orange-deluxe": "#c46a2e",
+    "wooting-60he-v2": "#4d6b8a",
+    "wooting-60he-lekker-l60": "#3f5f7e",
+    "gravastar-v60-pro": "#7a5140",
+    "creamy-keyboard": "#b98a3e",
+    "leobog-hi75": "#8a6f4a",
+    "epomaker-creamy-jade": "#6b8a7a",
+    "zoom-tkl-morandi": "#7a6a8a",
+    "mchose-k99": "#4a5a4a",
     "rainy75-violet": "#6b4f7a",
     "apex-pro-tkl": "#b98a3e",
     "classic": "#b0532c",
@@ -87,7 +102,7 @@
   let preview = null;
 
   function families() {
-    const order = ["HMX", "APEX", "Cherry MX", "Topre", "EG", "Mechvibes"];
+    const order = ["Communauté", "HMX", "APEX", "Cherry MX", "Topre", "EG", "Mechvibes"];
     const present = Array.from(new Set(PACKS.map((p) => p.family || "Autre")));
     const sorted = order.filter((f) => present.includes(f)).concat(present.filter((f) => !order.includes(f)));
     return ["Tous"].concat(sorted);

@@ -4,7 +4,7 @@ Des sons de clavier mécanique sur chaque bouton de ta manette (DualSense, Xbox,
 
 ## Lancer — exécutable
 
-Double-clique sur **`ControllVibes.exe`** (~48 Mo, tout est dedans : interface, 14 packs, sons, Python, pygame, Pillow). Aucune installation, aucun Python requis sur la machine.
+Double-clique sur **`ControllVibes.exe`** (~48 Mo, tout est dedans : interface, 29 packs, sons, Python, pygame, Pillow). Aucune installation, aucun Python requis sur la machine.
 
 - Au premier lancement, il crée `config.json` à côté de lui (si le dossier est en lecture seule, il bascule dans `%APPDATA%\ControllVibes\config.json`).
 - Les sons sont emballés dans l'exe : on peut copier l'exe n'importe où, il fonctionne seul. Compte ~3–4 s au démarrage (décompression en mémoire).
@@ -30,15 +30,31 @@ python controllvibes.py --pack classic --volume 0.5
 - **RACCORDEMENTS** : légende générée depuis `bindings` pour le pack sélectionné.
 - **DERNIERS APPUIS** : les 6 derniers boutons pressés avec le son joué (les tests y apparaissent avec ♪).
 - **VOLUME** : curseur en bas, appliqué en direct et mémorisé.
+- **SORTIE AUDIO** : choix du périphérique de sortie et bouton micro virtuel (VB-Cable / VoiceMeeter).
 - En haut à droite : état de la manette (connectée / en attente, rebranchement à chaud géré).
 
-## Packs installés (14)
+## Packs installés (29)
 
 | id | Nom | Particularité |
 |---|---|---|
 | `classic` | Classic Keyboard | 24 touches + espace + entrée + souris (down/up), WAV |
 | `apex-pro-tkl` | APEX Pro TKL | clics feutrés et lubés, appui seul (Wallhack K-001 par enxircy) |
 | `rainy75-violet` | Rainy75 • Violet Natural Return | HMX Violet linéaire, appui + relâchement (par boran) |
+| `wob-rainy75-pro` | WOB Rainy 75 PRO · Kailh Cocoa | communauté mechvibes.com (Laika/Raika) |
+| `aula-f75-max` | Aula F75 Max · Leobog Reaper | communauté (SL4RZX), multi converti |
+| `aula-f75` | Aula F75 | communauté (cool guy), multi converti |
+| `aula-f75-reaper` | AULA F75 · Leobog Reaper | communauté (! Scarface) |
+| `hyperx-alloy-mx-blue` | HyperX Alloy · Cherry MX Blue | communauté (AACON) |
+| `keychron-q3` | Keychron Q3 · Gateron Red | communauté (bluecxmbo) |
+| `orange-deluxe` | Orange Deluxe · Ikki68 | communauté (Deleted User) |
+| `wooting-60he-v2` | Wooting 60HE v2 · Lekker Tikken | communauté (AACON) |
+| `wooting-60he-lekker-l60` | Wooting 60HE v2 · Lekker L60 | communauté (AACON) |
+| `gravastar-v60-pro` | GravaStar V60 Pro · Lubed | communauté (cpso) |
+| `creamy-keyboard` | Creamy Keyboard | communauté (c☆rti) |
+| `leobog-hi75` | LEOBOG Hi75 | communauté (c☆rti) |
+| `epomaker-creamy-jade` | Epomaker Creamy Jade | communauté (cpso) |
+| `zoom-tkl-morandi` | Zoom TKL · Morandi | communauté (Laika/Raika) |
+| `mchose-k99` | MCHOSE K99 | communauté (c☆rti) |
 | `cherrymx-black-abs` | CherryMX Black - ABS keycaps | appui + relâchement |
 | `cherrymx-black-pbt` | CherryMX Black - PBT keycaps | appui + relâchement |
 | `cherrymx-blue-abs` | CherryMX Blue - ABS keycaps | appui + relâchement |
@@ -75,6 +91,18 @@ Sur les packs v2, chaque bouton joue le **down** à l'appui puis le **up** au re
 - Les gâchettes analogiques se déclenchent au seuil `0.6` et se réarment sous `0.35` (hystérésis), avec anti-rebond de 30 ms sur les boutons.
 - Les timings > 2 segments (format v2) sont ignorés conformément à la spec Mechvibes.
 
+## Mode micro (micro virtuel)
+
+L'app peut envoyer les sons dans ton micro pour que tes amis les entendent en jeu ou sur Discord :
+
+1. Installe **VB-Audio Virtual Cable** (gratuit, vb-audio.com/Cable) puis redémarre le PC si demandé.
+2. Dans l'app, ligne **SORTIE AUDIO** en bas : clique sur **Configurer le micro virtuel** (ou choisis « CABLE Input » dans la liste) puis **Actualiser** si besoin.
+3. Dans Discord / ton jeu / OBS, choisis **« CABLE Output »** comme microphone.
+
+L'app détecte automatiquement les sorties virtuelles (VB-Cable, VoiceMeeter) et affiche alors un bouton vert **Envoyer dans le micro**. Le choix est mémorisé (`audio_device` dans `config.json`) et peut aussi être passé en ligne de commande : `python controllvibes.py --cli --device "CABLE Input (VB-Audio Virtual Cable)"`.
+
+Sans câble virtuel, la sortie audio normale reste utilisable (toutes les sorties de la carte son sont listées : haut-parleurs, casque, etc.).
+
 ## Personnalisation — `config.json`
 
 | Clé | Rôle |
@@ -84,6 +112,7 @@ Sur les packs v2, chaque bouton joue le **down** à l'appui puis le **up** au re
 | `boost` | saturation douce appliquée après normalisation, `1.0`–`6.0` (défaut `2.0`) |
 | `normalize` | cale chaque son au maximum (`0.97`) avant le boost (défaut `true`) |
 | `always_on_top` | fenêtre épinglée au-dessus des autres, via la case « Rester au-dessus » (défaut `false`, laisse Alt+Tab et les autres fenêtres normales) |
+| `audio_device` | sortie audio choisie dans « SORTIE AUDIO » (`""` = sortie par défaut, ou nom exact du périphérique, ex. `CABLE Input (VB-Audio Virtual Cable)`) |
 | `sounds_dir` | dossier du pack classic |
 | `trigger_press_threshold` / `trigger_release_threshold` | seuils des gâchettes |
 | `groups` | (pack classic) groupe → fichiers `.wav` |
@@ -91,7 +120,7 @@ Sur les packs v2, chaque bouton joue le **down** à l'appui puis le **up** au re
 
 Clés de boutons : `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `create`, `options`, `ps`, `touchpad`, `mute`.
 
-Ajouter un pack : dépose un dossier au format v2 (config.json + audio) dans `sounds\packs\<id>\`, il apparaît tout seul dans la liste au prochain lancement.
+Ajouter un pack : dépose un dossier au format v2 (config.json + audio) dans `sounds\packs\<id>\`, il apparaît tout seul dans la liste au prochain lancement. Pour piocher dans la bibliothèque mechvibes.com : `python site_tools\import_mvpack.py` (télécharge, convertit les packs « multi » en « single » et met à jour `sounds\packs\<id>\`).
 
 ## Dépannage
 
@@ -117,7 +146,7 @@ copy "dist\ControllVibes.exe" "ControllVibes.exe"
 python site_tools\build_site.py
 ```
 
-`build_site.py` génère `site\assets\data.js`, les 14 `.mechpack` du catalogue et copie l'exe + l'icône dans `site\`.
+`build_site.py` génère `site\assets\data.js`, les 29 `.mechpack` du catalogue et copie l'exe + l'icône dans `site\`.
 
 ## Crédits
 
