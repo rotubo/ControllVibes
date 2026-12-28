@@ -25,14 +25,11 @@ python controllvibes.py --pack classic --volume 0.5
 
 ## L'interface
 
-- Colonne **PACKS** à gauche : un clic (ou les flèches ↑ ↓) change de pack immédiatement. Le choix est enregistré dans `config.json` et rechargé au prochain lancement.
-- **Tester le pack** joue un exemple de chaque groupe (appui, puis relâchement quand le pack en a).
-- **RACCORDEMENTS** : légende générée depuis `bindings` pour le pack sélectionné.
-- **DERNIERS APPUIS** : les 6 derniers boutons pressés avec le son joué (les tests y apparaissent avec ♪).
-- **VOLUME** : curseur en bas, appliqué en direct et mémorisé.
-- **SORTIE AUDIO** : choix du périphérique de sortie et bouton micro virtuel (VB-Cable / VoiceMeeter).
-- **ENTRÉE AUDIO** : choix du micro à mélanger aux clics (voix + sons) pour envoyer le tout dans la sortie.
-- En haut à droite : état de la manette (connectée / en attente, rebranchement à chaud géré).
+- Fenêtre personnalisée : barre du haut avec le logo, l'état de la manette, boutons **–** (réduire dans la barre des tâches) et **✕** (fermer) ; glisse la barre pour déplacer la fenêtre.
+- **Onglets en bas** : `Packs` · `Réglages` · `Infos` (indicateur rouille sur l'onglet actif).
+- Onglet **Packs** : liste des 29 packs avec vignettes (`assets/pack_icons/`), détail avec grande icône, bouton **Tester le pack**, légende des raccordements, flux **Derniers appuis**, bouton **＋ Importer un .mechpack**, flèches ↑ ↓ pour changer de pack.
+- Onglet **Réglages** : volume (+ boost), **Sortie audio**, bouton micro virtuel, **Entrée audio** (voix + clics), case **Rester au-dessus des autres fenêtres**, import de pack et dossier des packs custom.
+- Onglet **Infos** : version, crédits, liens (site, GitHub, VB-Audio) et rappel des raccourcis.
 
 ## Packs installés (29)
 
