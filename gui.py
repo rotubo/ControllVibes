@@ -743,8 +743,7 @@ class App:
         if self.mic_mixer is not None:
             input_index = self._input_labels.get(self.input_var.get())
             try:
-                out_index = micmix.resolve_output_index(device or None)
-                mixer = micmix.MicMixer(input_index, out_index, click_volume=float(self.cfg.get("volume", 1.0)))
+                mixer = self._new_mic_mixer(input_index)
                 mixer.start()
                 self._stop_mic_mixer()
                 self.mic_mixer = mixer
@@ -797,6 +796,24 @@ class App:
         if getattr(self, "bank", None) is not None:
             self.bank.player = None
 
+    def _new_mic_mixer(self, input_index: int) -> micmix.MicMixer:
+        device = self.cfg.get("audio_device") or ""
+        out_index = micmix.resolve_output_index(device or None)
+        monitor = None
+        if core.is_virtual_output(device):
+            try:
+                default_out = micmix.resolve_output_index(None)
+                if default_out != out_index:
+                    monitor = default_out
+            except Exception:
+                monitor = None
+        return micmix.MicMixer(
+            input_index,
+            out_index,
+            click_volume=float(self.cfg.get("volume", 1.0)),
+            monitor_index=monitor,
+        )
+
     def _apply_input(self, index: int | None, save: bool = True) -> None:
         label = next((lab for lab, idx in self._input_labels.items() if idx == index), "Désactivée")
         self._stop_mic_mixer()
@@ -807,8 +824,7 @@ class App:
                 self._schedule_save(0)
             return
         try:
-            out_index = micmix.resolve_output_index(self.cfg.get("audio_device") or None)
-            mixer = micmix.MicMixer(index, out_index, click_volume=float(self.cfg.get("volume", 1.0)))
+            mixer = self._new_mic_mixer(index)
             mixer.start()
         except Exception as exc:
             self.cfg["input_device"] = ""
@@ -834,7 +850,7 @@ class App:
         if mic_on and core.is_virtual_output(device):
             self.micro_btn.config(text="Micro virtuel actif", bg=MOSS, activebackground="#4a5730")
             hint, fg = (
-                "Micro virtuel actif : ta voix + les sons sortent dans la sortie virtuelle → prends « CABLE Output » (ou l'entrée virtuelle) comme micro dans Discord/jeu.",
+                "Micro virtuel actif : ta voix + les sons partent dans le câble (choisis « CABLE Output » comme micro dans Discord/jeu) et tu entends les clics dans ton casque.",
                 MOSS,
             )
         elif mic_on:

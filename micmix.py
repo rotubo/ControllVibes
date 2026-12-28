@@ -116,7 +116,14 @@ def _resample(src: array, in_frames: int, ch: int, in_rate: float, out_rate: flo
 class MicMixer:
     """Capture le micro et mélange les clics dans la sortie choisie."""
 
-    def __init__(self, input_index: int, output_index: int, click_volume: float = 1.0, mic_gain: float = 1.0):
+    def __init__(
+        self,
+        input_index: int,
+        output_index: int,
+        click_volume: float = 1.0,
+        mic_gain: float = 1.0,
+        monitor_index: int | None = None,
+    ):
         if sd is None:
             raise RuntimeError("sounddevice indisponible")
         self.input_index = int(input_index)
@@ -129,11 +136,23 @@ class MicMixer:
         self.out_ch = 2 if int(out_dev["max_output_channels"]) >= 2 else 1
         self.in_rate = float(in_dev.get("default_samplerate") or 48000.0)
         self.out_rate = float(out_dev.get("default_samplerate") or 48000.0)
+        self.monitor_index = (
+            int(monitor_index) if monitor_index is not None and int(monitor_index) != self.output_index else None
+        )
+        if self.monitor_index is not None:
+            mon_dev = sd.query_devices(self.monitor_index)
+            self.mon_ch = 2 if int(mon_dev["max_output_channels"]) >= 2 else 1
+            self.mon_rate = float(mon_dev.get("default_samplerate") or 48000.0)
+        else:
+            self.mon_ch = 2
+            self.mon_rate = self.out_rate
         self._lock = threading.Lock()
         self._mic = array("h")
         self._active: list[list] = []
+        self._active_mon: list[list] = []
         self._in_stream = None
         self._out_stream = None
+        self._mon_stream = None
 
     # ------------------------------------------------------------- cycle de vie
 
@@ -155,15 +174,26 @@ class MicMixer:
             dtype="int16",
             callback=self._out_cb,
         )
+        if self.monitor_index is not None:
+            self._mon_stream = sd.RawOutputStream(
+                samplerate=self.mon_rate,
+                blocksize=BLOCK,
+                device=self.monitor_index,
+                channels=self.mon_ch,
+                dtype="int16",
+                callback=self._mon_cb,
+            )
         try:
             self._in_stream.start()
             self._out_stream.start()
+            if self._mon_stream is not None:
+                self._mon_stream.start()
         except Exception:
             self.stop()
             raise
 
     def stop(self) -> None:
-        for stream in (self._in_stream, self._out_stream):
+        for stream in (self._in_stream, self._out_stream, self._mon_stream):
             if stream is not None:
                 try:
                     stream.stop()
@@ -175,9 +205,11 @@ class MicMixer:
                     pass
         self._in_stream = None
         self._out_stream = None
+        self._mon_stream = None
         with self._lock:
             self._mic = array("h")
             self._active = []
+            self._active_mon = []
 
     def set_click_volume(self, value: float) -> None:
         self.click_volume = max(0.0, min(1.0, float(value)))
@@ -203,10 +235,55 @@ class MicMixer:
                 clip = array("h", ((resampled[i] + resampled[i + 1]) // 2 for i in range(0, len(resampled) - 1, 2)))
         except Exception:
             return
+        mon_clip = None
+        if self.monitor_index is not None:
+            try:
+                mon_res = _resample(src, frames, 2, CLICK_RATE, self.mon_rate)
+                if self.mon_ch == 2:
+                    mon_clip = mon_res
+                else:
+                    mon_clip = array(
+                        "h", ((mon_res[i] + mon_res[i + 1]) // 2 for i in range(0, len(mon_res) - 1, 2))
+                    )
+            except Exception:
+                mon_clip = None
         with self._lock:
             self._active.append([clip, 0])
             if len(self._active) > 32:
                 del self._active[: len(self._active) - 32]
+            if mon_clip is not None:
+                self._active_mon.append([mon_clip, 0])
+                if len(self._active_mon) > 32:
+                    del self._active_mon[: len(self._active_mon) - 32]
+
+    def _mon_cb(self, outdata, frames, time_info, status) -> None:
+        """Écoute locale : uniquement les clics, pour que l'utilisateur les entende aussi."""
+        need = frames * self.mon_ch
+        out = array("h", [0]) * need
+        with self._lock:
+            vol = self.click_volume
+            finished = []
+            for item in self._active_mon:
+                clip, pos = item
+                avail = len(clip) - pos
+                take = avail if avail < need else need
+                if vol >= 0.999:
+                    for i in range(take):
+                        v = out[i] + clip[pos + i]
+                        out[i] = 32767 if v > 32767 else (-32768 if v < -32768 else v)
+                else:
+                    for i in range(take):
+                        v = out[i] + int(clip[pos + i] * vol)
+                        out[i] = 32767 if v > 32767 else (-32768 if v < -32768 else v)
+                item[1] = pos + take
+                if item[1] >= len(clip):
+                    finished.append(item)
+            for item in finished:
+                try:
+                    self._active_mon.remove(item)
+                except ValueError:
+                    pass
+        outdata[:] = out.tobytes()
 
     # ------------------------------------------------------------- callbacks audio
 

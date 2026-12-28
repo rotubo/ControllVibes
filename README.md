@@ -99,6 +99,8 @@ L'app peut mélanger **ta voix + les sons du clavier** et envoyer le tout vers u
 1. Installe **VB-Audio Virtual Cable** (gratuit, vb-audio.com/Cable) puis redémarre le PC si demandé.
 2. Dans l'app, ligne **SORTIE AUDIO** : clique sur **Configurer le micro virtuel** (choisit « CABLE Input ») — ou sélectionne-le dans la liste.
 3. Ligne **ENTRÉE AUDIO** : choisis ton micro (ex. « Microphone (High Definition Audio Device) » ou une entrée SteelSeries Sonar). L'app ouvre le micro, mélange ta voix avec les clics et envoie le résultat dans la sortie choisie. Sans micro sélectionné, seuls les clics sont envoyés.
+
+Quand la sortie choisie est un câble virtuel, l'app joue aussi les clics en **écoute locale** (sortie par défaut, casque) pour que tu les entendes toi-même en même temps que tes amis.
 4. Dans Discord / ton jeu / OBS, choisis **« CABLE Output »** comme microphone.
 
 L'app détecte les sorties virtuelles (VB-Cable, VoiceMeeter) et affiche un bouton vert **Envoyer dans le micro**. Le mixeur micro utilise PortAudio (`sounddevice`) : il s'ouvre au taux natif du périphérique (48 kHz en général) et rééchantillonne les clics (44,1 kHz) en temps réel. Les choix sont mémorisés (`audio_device`, `input_device`) et disponibles en CLI : `python controllvibes.py --cli --device "CABLE Input (VB-Audio Virtual Cable)"`.
