@@ -1,6 +1,6 @@
 # ControllVibes
 
-> **Version Rust (v2.1)** : l'exe téléchargeable est désormais la réécriture complète en Rust (UI minimaliste egui, audio cpal, décodage symphonia, manettes SDL2). Le code Rust est dans `rust-app/` (voir `rust-app/README.md`). Les sources Python restent dans ce dossier (mode console `--cli`, `site_tools/`, ancienne UI).
+> **Version Rust (v3.0 — clone Mechvibes)** : l'exe téléchargeable est la réécriture complète en Rust, façon Mechvibes : sons sur chaque touche du clavier et clic de souris (hooks globaux Windows), packs clavier / souris / manette, 10 ambiances, thèmes, langues, mode micro virtuel, fenêtre compacte 444×960. Code dans `rust-app/` (voir `rust-app/README.md`). Les sources Python restent dans ce dossier (mode console `--cli`, `site_tools/`, ancienne UI).
 >
 > Analyse de portage réalisée avec **rust-anything v6.5.0** (`rust-anything doctor`, `rust-anything analyze . --whole-app`) : rapport dans `rust-app/rust-anything-analyze.md` (3 unités : `micmix.py`, `controllvibes.py + gui.py`, `site_tools/` ; dépendances → `cpal`, `sdl2`, `symphonia`, `egui`, `image`).
 

@@ -21,12 +21,19 @@ pub enum PackKind {
     Custom,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PackType {
+    Keyboard,
+    Mouse,
+}
+
 #[derive(Clone)]
 pub struct PackInfo {
     pub id: String,
     pub name: String,
     pub author: String,
     pub kind: PackKind,
+    pub ptype: PackType,
     pub dir: PathBuf,
     pub keys: usize,
     pub sounds: usize,
@@ -55,8 +62,11 @@ impl Clip {
 pub struct LoadedPack {
     pub press: HashMap<String, Vec<Clip>>,
     pub release: HashMap<String, Vec<Clip>>,
+    pub key_press: HashMap<String, Clip>,
+    pub key_release: HashMap<String, Clip>,
     pub bindings: Option<HashMap<String, String>>,
     pub kind: PackKind,
+    pub ptype: PackType,
 }
 
 impl LoadedPack {
@@ -71,6 +81,33 @@ impl LoadedPack {
             &mut self.press
         };
         table.entry(group.to_string()).or_default().push(clip);
+    }
+
+    /// Son pour une touche ou un bouton de souris précis (packs v2). Repli sur le groupe pour les packs classic/custom.
+    pub fn clip_for_key(&mut self, key: &str, release: bool, rand: &mut dyn FnMut(usize) -> usize) -> Option<Clip> {
+        let (kp, kr) = (&self.key_press, &self.key_release);
+        if release {
+            if let Some(c) = kr.get(key) {
+                return Some(c.clone());
+            }
+        } else if let Some(c) = kp.get(key) {
+            return Some(c.clone());
+        }
+        if self.ptype == PackType::Mouse {
+            let fallback = if release { &self.release } else { &self.press };
+            let list = fallback.get("mouse").filter(|v| !v.is_empty())?;
+            return Some(list[rand(list.len())].clone());
+        }
+        let group = crate::vkeys::key_group(key);
+        let table = if release { &self.release } else { &self.press };
+        let list = table.get(group).filter(|v| !v.is_empty()).or_else(|| {
+            if !release {
+                table.get("keys").filter(|v| !v.is_empty())
+            } else {
+                None
+            }
+        })?;
+        Some(list[rand(list.len())].clone())
     }
 
     pub fn test_order(&self) -> Vec<String> {
@@ -222,6 +259,21 @@ fn dir_has_sounds(dir: &Path) -> bool {
     dir.is_dir()
 }
 
+fn detect_ptype(meta: &Value, id: &str) -> PackType {
+    let flag = meta
+        .get("soundpack_type")
+        .or_else(|| meta.get("ptype"))
+        .or_else(|| meta.get("type"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_lowercase())
+        .unwrap_or_default();
+    if flag.contains("mouse") || id.starts_with("mouse-") {
+        PackType::Mouse
+    } else {
+        PackType::Keyboard
+    }
+}
+
 pub fn discover_packs(sounds_dir: &Path, custom_dir: &Path) -> Vec<PackInfo> {
     let mut packs: Vec<PackInfo> = Vec::new();
     let classic = sounds_dir.join("classic");
@@ -231,6 +283,7 @@ pub fn discover_packs(sounds_dir: &Path, custom_dir: &Path) -> Vec<PackInfo> {
             name: "Classic Keyboard".into(),
             author: "Mechvibes".into(),
             kind: PackKind::Classic,
+            ptype: PackType::Keyboard,
             dir: classic,
             keys: 24,
             sounds: 28,
@@ -298,6 +351,7 @@ pub fn discover_packs(sounds_dir: &Path, custom_dir: &Path) -> Vec<PackInfo> {
                     .unwrap_or("Mechvibes")
                     .to_string(),
                 kind: PackKind::V2,
+                ptype: detect_ptype(&meta, &id),
                 dir,
                 keys: defs.len(),
                 sounds: downs + ups,
@@ -357,6 +411,7 @@ pub fn discover_packs(sounds_dir: &Path, custom_dir: &Path) -> Vec<PackInfo> {
                     .unwrap_or("Pack custom")
                     .to_string(),
                 kind: PackKind::Custom,
+                ptype: detect_ptype(&meta, &id),
                 dir,
                 keys: groups.get("keys").and_then(|k| k.get("press")).and_then(|p| p.as_array()).map(|a| a.len()).unwrap_or(0),
                 sounds: press + rele,
@@ -374,8 +429,11 @@ pub fn load_pack(info: &PackInfo, boost: f32, normalize: bool) -> Result<LoadedP
     let mut pack = LoadedPack {
         press: HashMap::new(),
         release: HashMap::new(),
+        key_press: HashMap::new(),
+        key_release: HashMap::new(),
         bindings: None,
         kind: info.kind,
+        ptype: info.ptype,
     };
     match info.kind {
         PackKind::Classic => load_classic(info, &mut pack, boost, normalize)?,
@@ -479,8 +537,13 @@ fn load_v2(info: &PackInfo, pack: &mut LoadedPack, boost: f32, normalize: bool) 
         if timing.len() != 1 && timing.len() != 2 {
             continue;
         }
-        let group = key_group(key);
-        let label = key_label(key, group);
+        let is_mouse_key = key.starts_with("Mouse");
+        let group = if is_mouse_key { "mouse" } else { key_group(key) };
+        let label = if is_mouse_key {
+            crate::vkeys::key_label(key)
+        } else {
+            key_label(key, group)
+        };
         let mut segs: Vec<Option<Vec<f32>>> = Vec::new();
         for seg in timing {
             let Some(arr) = seg.as_array() else {
@@ -508,10 +571,12 @@ fn load_v2(info: &PackInfo, pack: &mut LoadedPack, boost: f32, normalize: bool) 
         }
         if let Some(Some(down)) = segs.first() {
             pack.add(false, group, label.clone(), down.clone());
+            pack.key_press.insert(key.clone(), Clip::new(label.clone(), down.clone()));
         }
         if segs.len() == 2 {
             if let Some(Some(up)) = segs.get(1) {
-                pack.add(true, group, label, up.clone());
+                pack.add(true, group, label.clone(), up.clone());
+                pack.key_release.insert(key.clone(), Clip::new(label, up.clone()));
             }
         }
     }

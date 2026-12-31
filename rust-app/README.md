@@ -1,25 +1,36 @@
-# ControllVibes — version Rust (v2.1)
+# ControllVibes — version Rust (v3.0, clone Mechvibes)
 
-Réécriture complète de l'app en Rust : interface minimaliste **egui/eframe**, audio **cpal**, décodage **symphonia**, manettes **SDL2** (bundled), import `.mechpack` avec **zip**.
+Réécriture complète en Rust, inspirée de **Mechvibes 3** (mêmes idées, mêmes packs, même vocabulaire) mais sous le nom **ControllVibes** : sons sur chaque touche du clavier et clic de souris, packs clavier / souris / manette, ambiances, thèmes, réglages.
+
+Stack : **egui/eframe** (UI 444×960), **cpal** (audio WASAPI), **symphonia** (OGG/WAV/MP3/FLAC), **SDL2** (manettes, statique), **windows-sys** (hooks clavier/souris globaux), **zip + rfd** (import de packs), **include_dir** (packs + ambiances + icônes embarqués).
 
 ## Lancer
 
-Double-clique sur `..\ControllVibes.exe` (le binaire Rust est copié à la racine du projet) ou `cargo run --release` ici.
+Double-clique sur `..\ControllVibes.exe` (ou `cargo run --release` ici).
 
-- L'exe contient tout : les 29 packs + icônes (`include_dir!`), et les extrait au 1er lancement dans `runtime/sounds_v1/` s'il n'y a pas de dossier `sounds/` à côté.
-- `config.json` est partagé avec l'ancienne version (mêmes clés : `pack`, `volume`, `boost`, `normalize`, `always_on_top`, `audio_device`, `input_device`, `bindings`).
+- L'exe contient tout : 29 packs clavier, 4 packs souris, 10 ambiances MP3, icônes, police. Extrait dans `runtime/sounds_v2/` au 1er lancement s'il n'y a pas de dossier `sounds/` à côté.
+- `config.json` est partagé avec les anciennes versions (mêmes clés + nouvelles clés : `keyboard_pack`, `mouse_pack`, `keyboard_volume`, `mouse_volume`, `gamepad_volume`, `starred`, `ambient`, `lang`, `theme`, `accent`, `random_pitch`, `muted`, `hotkey_enabled`, …).
 
-## Ce que fait la version Rust
+## Ce que fait l'app (de A à Z, comme Mechvibes)
 
-- **UI minimaliste** : en-tête « ControllVibes » + état manette, liste des packs avec vignettes (défilement fluide egui), détail du pack, bouton « Tester le pack », volume, « Sortie audio », « Entrée audio », micro virtuel, « Derniers appuis », import `.mechpack`.
-- **Sons** : mêmes packs que la version Python (classic WAV, packs v2 `config.json` découpés aux timings, packs custom `pack.json`), normalisation + boost ×2 (tanh) identiques.
-- **Audio** : `cpal` (WASAPI) — mixeur multi-voix 44,1 kHz → taux du périphérique (rééchantillonnage linéaire), capture micro rééchantillonnée et mélangée, écoute locale des clics quand la sortie est un câble virtuel (VB-Cable / VoiceMeeter).
-- **Manettes** : SDL2 GameController (DualSense, Xbox, Switch Pro, 8BitDo…), événements en arrière-plan autorisés, gâchettes analogiques L2/R2 avec hystérésis (0.6 / 0.35).
-- **Import** `.mechpack` : validation + extraction dans `packs/` à côté de l'exe.
+| Page (onglets en bas) | Contenu |
+|---|---|
+| 🏠 **Accueil** | Volume principal, bloc **Clavier** (pack, volume, Écouter, **clavier visuel** dont les touches s'allument en direct), bloc **Souris** (pack, volume, Écouter, activation), bloc **Manette** (pack, volume, Écouter, état de la manette), **Ambiance** active, **Derniers appuis**. |
+| 📦 **Packs** | Onglets **Clavier / Souris / Manette**, liste avec vignettes, auteur, touches, sons, badges perso, ★ épingler sur l'Accueil, **Utiliser**, **Écouter**, **✕** supprimer (packs custom), **＋ Ajouter un ZIP**, dossier des packs, lien bibliothèque mechvibes.com. |
+| 🌧 **Ambiance** | 10 sons d'ambiance en boucle (pluie, forêt, océan, feu de cheminée, rivière, ruisseau, orage, vent, grillons, bavardages), chacun avec lecture/arrêt et volume propre, mélangés aux clics et à la voix. |
+| 🎨 **Personnaliser** | 5 thèmes (Défaut, Bleu minuit, Café pluvieux, Rétro beige, Nuit RGB), 12 couleurs d'accent, aperçu. Appliqué et mémorisé immédiatement. |
+| ⚙ **Réglages** | Langue (Français / English), démarrage avec Windows, rester au-dessus, activation clavier / souris / manette, raccourci **Ctrl+Alt+M**, hauteur aléatoire (±7 %), **Sortie audio**, **Entrée audio (micro)**, micro virtuel VB-Cable, à propos + liens. |
+
+**Fonctionnement interne**
+- **Hooks Windows** (`WH_KEYBOARD_LL` + `WH_MOUSE_LL`) : écoute globale même quand la fenêtre n'a pas le focus ; répétitions ignorées ; `Ctrl+Alt+M` coupe/réactive tout ; touches virtuelles → noms Mechvibes (`KeyA`, `Digit1`, `ArrowUp`, `ShiftLeft`, `Space`, `MouseLeft`, `MouseRight`, `MouseMiddle`…).
+- **Packs v2** : découpage aux timings `[début, fin]` (1 segment = appui, 2 = appui + relâchement), par touche précise ; packs `classic` et custom : tirage aléatoire par groupe. Packs souris (`MouseLeft`/`MouseRight`) séparés.
+- **Mixeur cpal** : 44,1 kHz → taux du périphérique, 32 voix, gains séparés (principal × clavier × souris × manette), pitch aléatoire optionnel, ambiance en boucle, micro rééchantillonné et mélangé, écoute locale des clics quand la sortie est un câble virtuel.
+- **Import `.mechpack`/ZIP** : validation + extraction dans `packs/` à côté de l'exe.
+- **Sons** : packs Mechvibes (CherryMX, Topre, EG, Classic), packs souris Mechvibes (Chat, Ping, Vibrate, Wooden), ambiances Mechvibes, + 19 packs de la bibliothèque mechvibes.com (Rainy75, Aula F75, Wooting, MCHOSE, LEOBOG…).
 
 ## Construire
 
-Prérequis : Rust (stable-msvc), Visual Studio Build Tools (C++), CMake ≥ 3.20 (ou `pip install cmake`).
+Prérequis : Rust stable-msvc, Visual Studio Build Tools (C++), CMake ≥ 3.20 (`pip install cmake`).
 
 ```powershell
 $env:PATH = "$env:USERPROFILE\.cargo\bin;<chemin cmake>\bin;" + $env:PATH
@@ -29,20 +40,18 @@ cargo build --release
 copy target\release\ControllVibes.exe ..\ControllVibes.exe
 ```
 
-`build_rs.bat` fait exactement ça.
-
-## Non repris (par rapport à la version Python)
-
-- L'écran d'infos/onglets de la v3 (remplacé par l'UI minimaliste).
-- `--cli`, `--list`, `--test`, `--devices` (la version Python reste dispo dans le dossier parent pour ça).
-- Le réglage fin `trigger_press_threshold` en config (constantes 0.6/0.35 dans le code).
+`build_rs.bat` fait la même chose (et `cargo run -- --devices` liste sorties/micro).
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `src/main.rs` | app egui, UI minimaliste, logique |
-| `src/audio.rs` | moteur cpal : sortie, mixeur, micro, écoute locale |
-| `src/packs.rs` | découverte, décodage symphonia, découpage timings, gain, import `.mechpack` |
-| `src/pad.rs` | manettes SDL2 (boutons + gâchettes) |
-| `src/config.rs` | config JSON partagée avec la version Python |
+| `src/main.rs` | app egui : 5 pages, clavier visuel, UI 444×960 |
+| `src/audio.rs` | moteur cpal : sortie, mixeur multi-voix, micro, ambiance, écoute locale |
+| `src/packs.rs` | découverte, décodage symphonia, découpage timings, gain, import `.mechpack`, lookup par touche |
+| `src/hotkeys.rs` | hooks clavier/souris globaux Windows + raccourci Ctrl+Alt+M |
+| `src/vkeys.rs` | touches virtuelles Windows → noms/labels Mechvibes |
+| `src/pad.rs` | manettes SDL2 (boutons + gâchettes L2/R2) |
+| `src/themes.rs` | 5 thèmes + accents |
+| `src/config.rs` | config JSON partagée |
+| `rust-anything-analyze.md` | rapport `rust-anything analyze . --whole-app` |

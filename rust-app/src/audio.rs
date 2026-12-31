@@ -31,16 +31,39 @@ pub fn find_virtual_output(devices: &[String]) -> Option<String> {
     devices.iter().find(|d| is_virtual_output(d)).cloned()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum GainSrc {
+    Keyboard,
+    Mouse,
+    Gamepad,
+    Fixed,
+}
+
 struct Voice {
     samples: Arc<Vec<f32>>,
     pos: f64,
+    gain: f32,
+    src: GainSrc,
+    pitch: f32,
+}
+
+struct AmbientVoice {
+    key: String,
+    samples: Arc<Vec<f32>>,
+    pos_main: f64,
+    pos_mon: f64,
 }
 
 pub struct MixState {
     main_voices: Vec<Voice>,
     mon_voices: Vec<Voice>,
+    ambient: Vec<AmbientVoice>,
+    ambient_gain: std::collections::HashMap<String, f32>,
     mic: VecDeque<f32>,
-    click_volume: f32,
+    master: f32,
+    kb: f32,
+    mouse: f32,
+    pad: f32,
     out_rate: f64,
     mon_rate: f64,
 }
@@ -50,16 +73,21 @@ impl MixState {
         Self {
             main_voices: Vec::new(),
             mon_voices: Vec::new(),
+            ambient: Vec::new(),
+            ambient_gain: std::collections::HashMap::new(),
             mic: VecDeque::new(),
-            click_volume: 1.0,
+            master: 1.0,
+            kb: 1.0,
+            mouse: 1.0,
+            pad: 1.0,
             out_rate,
             mon_rate: 48000.0,
         }
     }
 }
 
-fn render_voices(voices: &mut Vec<Voice>, out: &mut [f32], frames: usize, channels: usize, rate: f64, vol: f32) {
-    let step = CLIP_RATE as f64 / rate.max(8000.0);
+fn render_voices(voices: &mut Vec<Voice>, out: &mut [f32], frames: usize, channels: usize, rate: f64, master: f32, kb: f32, mouse: f32, pad: f32) {
+    let base_step = CLIP_RATE as f64 / rate.max(8000.0);
     let mut finished: Vec<usize> = Vec::new();
     for vi in 0..voices.len() {
         let v = &mut voices[vi];
@@ -68,7 +96,19 @@ fn render_voices(voices: &mut Vec<Voice>, out: &mut [f32], frames: usize, channe
             finished.push(vi);
             continue;
         }
+        let vol = v.gain
+            * master
+            * match v.src {
+                GainSrc::Keyboard => kb,
+                GainSrc::Mouse => mouse,
+                GainSrc::Gamepad => pad,
+                GainSrc::Fixed => 1.0,
+            };
+        if vol <= 0.0001 {
+            continue;
+        }
         let mut pos = v.pos;
+        let step = base_step * v.pitch.clamp(0.5, 2.0) as f64;
         for i in 0..frames {
             if pos >= (total - 1) as f64 {
                 finished.push(vi);
@@ -96,6 +136,41 @@ fn render_voices(voices: &mut Vec<Voice>, out: &mut [f32], frames: usize, channe
     }
 }
 
+fn render_ambient(st: &mut MixState, out: &mut [f32], frames: usize, channels: usize, rate: f64, monitor: bool) {
+    let step = CLIP_RATE as f64 / rate.max(8000.0);
+    let master = st.master;
+    for a in st.ambient.iter_mut() {
+        let vol = master * st.ambient_gain.get(&a.key).copied().unwrap_or(1.0);
+        if vol <= 0.0001 {
+            continue;
+        }
+        let total = a.samples.len() / 2;
+        if total < 2 {
+            continue;
+        }
+        let pos_ref = if monitor { &mut a.pos_mon } else { &mut a.pos_main };
+        let mut pos = *pos_ref;
+        for i in 0..frames {
+            if pos >= (total - 1) as f64 {
+                pos = 0.0;
+            }
+            let i0 = pos.floor() as usize;
+            let f = (pos - i0 as f64) as f32;
+            let i1 = (i0 + 1).min(total - 1);
+            let l = a.samples[i0 * 2] * (1.0 - f) + a.samples[i1 * 2] * f;
+            let r = a.samples[i0 * 2 + 1] * (1.0 - f) + a.samples[i1 * 2 + 1] * f;
+            pos += step;
+            if channels == 1 {
+                out[i] += (l + r) * 0.5 * vol;
+            } else {
+                out[i * channels] += l * vol;
+                out[i * channels + 1] += r * vol;
+            }
+        }
+        *pos_ref = pos;
+    }
+}
+
 fn render_main(state: &Arc<Mutex<MixState>>, data: &mut [f32], channels: usize) {
     for s in data.iter_mut() {
         *s = 0.0;
@@ -103,9 +178,9 @@ fn render_main(state: &Arc<Mutex<MixState>>, data: &mut [f32], channels: usize) 
     let frames = data.len() / channels;
     if let Ok(mut guard) = state.lock() {
         let st = &mut *guard;
-        let rate = st.out_rate;
-        let vol = st.click_volume;
-        render_voices(&mut st.main_voices, data, frames, channels, rate, vol);
+        let (rate, master, kb, mouse, pad) = (st.out_rate, st.master, st.kb, st.mouse, st.pad);
+        render_voices(&mut st.main_voices, data, frames, channels, rate, master, kb, mouse, pad);
+        render_ambient(st, data, frames, channels, rate, false);
         for i in 0..frames {
             if st.mic.len() < 2 {
                 break;
@@ -132,9 +207,9 @@ fn render_mon(state: &Arc<Mutex<MixState>>, data: &mut [f32], channels: usize) {
     let frames = data.len() / channels;
     if let Ok(mut guard) = state.lock() {
         let st = &mut *guard;
-        let rate = st.mon_rate;
-        let vol = st.click_volume;
-        render_voices(&mut st.mon_voices, data, frames, channels, rate, vol);
+        let (rate, master, kb, mouse, pad) = (st.mon_rate, st.master, st.kb, st.mouse, st.pad);
+        render_voices(&mut st.mon_voices, data, frames, channels, rate, master, kb, mouse, pad);
+        render_ambient(st, data, frames, channels, rate, true);
     }
     for s in data.iter_mut() {
         *s = s.clamp(-1.0, 1.0);
@@ -341,7 +416,9 @@ impl AudioEngine {
                 d.name()
                     .map(|n| {
                         let low = n.to_lowercase();
-                        low.contains(&want[..want.len().min(20)]) || want.contains(&low[..low.len().min(20)])
+                        let a = &low[..low.len().min(20)];
+                        let b = &want[..want.len().min(20)];
+                        low.contains(b) || want.contains(a)
                     })
                     .unwrap_or(false)
             })
@@ -368,7 +445,6 @@ impl AudioEngine {
         })
     }
 
-    /// Ouvre la sortie principale. `name` vide = sortie par défaut. Retourne le nom réel utilisé.
     pub fn set_output(&mut self, name: &str) -> Result<String, String> {
         self.mon_stream = None;
         self.main_stream = None;
@@ -400,7 +476,6 @@ impl AudioEngine {
         Ok(actual)
     }
 
-    /// Ouvre (ou referme) le micro + l'écoute locale des clics sur `monitor_name` (souvent la sortie par défaut).
     pub fn set_input(&mut self, input_name: &str, monitor_name: Option<&str>) -> Result<(), String> {
         self.input_stream = None;
         self.mon_stream = None;
@@ -474,24 +549,65 @@ impl AudioEngine {
         self.mon_stream.is_some()
     }
 
-    pub fn set_volume(&self, volume: f32) {
+    pub fn set_gains(&self, master: f32, kb: f32, mouse: f32, pad: f32) {
         if let Ok(mut st) = self.state.lock() {
-            st.click_volume = volume.clamp(0.0, 1.0);
+            st.master = master.clamp(0.0, 1.0);
+            st.kb = kb.clamp(0.0, 1.0);
+            st.mouse = mouse.clamp(0.0, 1.0);
+            st.pad = pad.clamp(0.0, 1.0);
         }
     }
 
-    pub fn play_clip(&self, clip: &Clip, monitor: bool) {
+    pub fn play_clip(&self, clip: &Clip, monitor: bool, gain: f32, src: GainSrc, pitch: f32) {
         if let Ok(mut st) = self.state.lock() {
-            st.main_voices.push(Voice {
+            let mk = || Voice {
                 samples: clip.samples.clone(),
                 pos: 0.0,
-            });
+                gain,
+                src,
+                pitch,
+            };
+            st.main_voices.push(mk());
             if monitor && self.mon_stream.is_some() {
-                st.mon_voices.push(Voice {
-                    samples: clip.samples.clone(),
-                    pos: 0.0,
+                st.mon_voices.push(mk());
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ ambiance (Mood)
+
+    pub fn ambient_set(&self, key: &str, samples: Arc<Vec<f32>>, gain: f32) {
+        if let Ok(mut st) = self.state.lock() {
+            st.ambient_gain.insert(key.to_string(), gain.clamp(0.0, 1.0));
+            if !st.ambient.iter().any(|a| a.key == key) {
+                st.ambient.push(AmbientVoice {
+                    key: key.to_string(),
+                    samples,
+                    pos_main: 0.0,
+                    pos_mon: 0.0,
                 });
             }
+        }
+    }
+
+    pub fn ambient_remove(&self, key: &str) {
+        if let Ok(mut st) = self.state.lock() {
+            st.ambient.retain(|a| a.key != key);
+            st.ambient_gain.remove(key);
+        }
+    }
+
+    pub fn ambient_set_gain(&self, key: &str, gain: f32) {
+        if let Ok(mut st) = self.state.lock() {
+            st.ambient_gain.insert(key.to_string(), gain.clamp(0.0, 1.0));
+        }
+    }
+
+    pub fn ambient_active(&self) -> Vec<String> {
+        if let Ok(st) = self.state.lock() {
+            st.ambient.iter().map(|a| a.key.clone()).collect()
+        } else {
+            Vec::new()
         }
     }
 }
