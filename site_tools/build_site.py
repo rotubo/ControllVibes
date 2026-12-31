@@ -34,7 +34,7 @@ from import_mvpack import SELECTION as MV_SELECTION
 SITE = ROOT / "site"
 ASSETS = SITE / "assets"
 PACK_DOWNLOADS = SITE / "downloads" / "packs"
-APP_VERSION = "3.0"
+APP_VERSION = "2.1"
 
 CURATED_KEYS = [
     "KeyA", "KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL", "Semicolon",

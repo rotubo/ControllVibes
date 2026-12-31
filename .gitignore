@@ -7,3 +7,5 @@ dist/
 /ControllVibes.exe
 /packs/
 .vercel/
+rust-app/target/
+rust-app/runtime/
